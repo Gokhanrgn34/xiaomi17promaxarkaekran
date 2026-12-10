@@ -77,6 +77,12 @@ class CanvasPainter(private val context: Context) : Painter {
     override fun textWidth(s: String, size: Float, bold: Boolean): Float =
         textPaint(size, paint.color, bold).measureText(s)
 
+    override fun save() { canvas.save() }
+    override fun restore() = canvas.restore()
+    override fun translate(dx: Float, dy: Float) = canvas.translate(dx, dy)
+    override fun scale(sx: Float, sy: Float, px: Float, py: Float) = canvas.scale(sx, sy, px, py)
+    override fun rotate(degrees: Float, px: Float, py: Float) = canvas.rotate(degrees, px, py)
+
     override fun photo(x: Float, y: Float, w: Float, h: Float): Boolean {
         val file = photoFile(context)
         val stamp = if (file.exists()) file.lastModified() else -1L

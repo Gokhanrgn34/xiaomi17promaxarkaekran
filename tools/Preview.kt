@@ -7,7 +7,15 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.random.Random
 
-class AwtPainter(private val g: Graphics2D) : Painter {
+class AwtPainter(private var g: Graphics2D) : Painter {
+    private val stack = ArrayList<Graphics2D>()
+    override fun save() { stack.add(g); g = g.create() as Graphics2D }
+    override fun restore() { g.dispose(); g = stack.removeAt(stack.size - 1) }
+    override fun translate(dx: Float, dy: Float) = g.translate(dx.toDouble(), dy.toDouble())
+    override fun scale(sx: Float, sy: Float, px: Float, py: Float) {
+        g.translate(px.toDouble(), py.toDouble()); g.scale(if (sx == 0f) 0.001 else sx.toDouble(), if (sy == 0f) 0.001 else sy.toDouble()); g.translate(-px.toDouble(), -py.toDouble())
+    }
+    override fun rotate(degrees: Float, px: Float, py: Float) = g.rotate(Math.toRadians(degrees.toDouble()), px.toDouble(), py.toDouble())
     private fun c(color: Int) { g.color = Color(color, true) }
     private fun st(w: Float) { g.stroke = BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND) }
     override fun rect(x: Float, y: Float, w: Float, h: Float, color: Int, radius: Float, stroke: Float) {
@@ -115,6 +123,49 @@ fun main(args: Array<String>) {
         if (r.nextInt(8) == 0) deck.swipe(Dir.values()[r.nextInt(4)], env) else deck.tap(x, y, env)
         render { deck.draw(it, env) }
     }
+    // Her LED efekti, renk, stil, ışık deseni, emoji animasyonu ve geçiş en az bir kez çizilir.
+    val led = FakeEnv()
+    led.prefs["led.yazi"] = "Çağrı İĞÜŞÖ ışık 123 ❤️👨‍👩‍👧|A"
+    val ld = Deck(allPages())
+    ld.start(led)
+    fun frames(id: String) {
+        ld.open(ld.pages.first { it.id == "pil" }, led); ld.open(ld.pages.first { it.id == id }, led)
+        repeat(40) { led.clock += 97; render { ld.draw(it, led) } }
+    }
+    for (e in Led.EFFECTS.indices) for (s in 0..1) for (m in 0..1) {
+        led.prefs["led.efekt"] = "$e"; led.prefs["led.stil"] = "$s"; led.prefs["led.mesaj"] = "$m"; led.prefs["led.renk"] = "${e % Led.COLORS.size}"; frames("led")
+    }
+    for (i in LedLights.NAMES.indices) { led.prefs["isik.desen"] = "$i"; frames("isiklar") }
+    for (i in EmojiShow.ANIMS.indices) { led.prefs["emoji.anim"] = "$i"; frames("emoji") }
+    for (i in PixelArt.ART.indices) { led.prefs["piksel.no"] = "$i"; frames("piksel") }
+    for (i in TRANSITIONS.indices) { led.prefs["gecis"] = "$i"; frames("dijital") }
+    check("ABCÇĞİÖŞÜ0123456789!?.,:-+'%/*♥()#".all { PixelFont.glyph(it)?.length == 45 }, "piksel yazı tipi eksiksiz")
+    check(PixelArt.ART.all { art -> art.frames.map { it.split('/').size }.toSet().size == 1 && art.frames.all { f -> f.split('/').all { it.length == 11 } } }, "piksel kareleri aynı boyda")
+    check(graphemes("a❤️👨‍👩‍👧").size == 3, "emoji bölünmemeli")
+
+    // LED örnek sayfası
+    val demo = FakeEnv()
+    demo.prefs["gecis"] = "0"; demo.prefs["led.yazi"] = "GÜNAYDIN ŞAHİN"
+    val dd = Deck(allPages()); dd.start(demo)
+    val samples = ArrayList<BufferedImage>()
+    fun shot(id: String, set: Map<String, String>, ms: Long) {
+        demo.prefs.putAll(set)
+        dd.open(dd.pages.first { it.id == "pil" }, demo); dd.open(dd.pages.first { it.id == id }, demo)
+        demo.clock += ms
+        samples.add(render { dd.draw(it, demo) })
+    }
+    shot("led", mapOf("led.efekt" to "4", "led.stil" to "1", "led.renk" to "9"), 2100)
+    shot("led", mapOf("led.efekt" to "7", "led.renk" to "10"), 2100)
+    shot("led", mapOf("led.efekt" to "0", "led.renk" to "0"), 2100)
+    for (i in listOf(0, 4, 5, 7, 11, 12, 18, 3, 8)) shot("isiklar", mapOf("isik.desen" to "$i"), 2500)
+    for (i in 0..3) shot("piksel", mapOf("piksel.no" to "$i"), 100)
+    val ledSheet = BufferedImage(4 * 400, 4 * 250, BufferedImage.TYPE_INT_RGB)
+    val lg = ledSheet.createGraphics()
+    lg.color = Color(60, 60, 66); lg.fillRect(0, 0, ledSheet.width, ledSheet.height)
+    for ((i, img) in samples.withIndex()) lg.drawImage(img, i % 4 * 400 + 6, i / 4 * 250 + 4, 388, 237, null)
+    lg.dispose()
+    ImageIO.write(ledSheet, "png", File(out, "led-ornekler.png"))
+
     // Temiz önizlemeler
     val clean = FakeEnv()
     val shown = allPages()

@@ -11,6 +11,11 @@ interface Painter {
     /** [y] yazının dikey ortasıdır. */
     fun text(s: String, x: Float, y: Float, size: Float, color: Int, align: Align = Align.CENTER, bold: Boolean = false)
     fun textWidth(s: String, size: Float, bold: Boolean = false): Float
+    fun save()
+    fun restore()
+    fun translate(dx: Float, dy: Float)
+    fun scale(sx: Float, sy: Float, px: Float, py: Float)
+    fun rotate(degrees: Float, px: Float, py: Float)
     /** Kullanıcının seçtiği fotoğrafı alanı dolduracak şekilde çizer; yoksa false. */
     fun photo(x: Float, y: Float, w: Float, h: Float): Boolean = false
 }
@@ -62,6 +67,8 @@ abstract class Page(val id: String, val title: String, val category: String) {
     /** true ise kaydırmalar sayfaya gider; sayfa değiştirmek için alttaki oklar kullanılır. */
     open val usesSwipe: Boolean get() = false
     open val needs: Set<Need> get() = emptySet()
+    /** true ise birkaç saniye dokunulmayınca alttaki çubuk gizlenir. */
+    open val immersive: Boolean get() = false
     open fun enter(env: Env) {}
     open fun leave(env: Env) {}
     /** Sayfa görünmese de çalışır (zamanlayıcı alarmı gibi). */

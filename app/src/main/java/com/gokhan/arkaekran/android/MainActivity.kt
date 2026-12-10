@@ -2,6 +2,7 @@ package com.gokhan.arkaekran.android
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -22,6 +23,12 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.gokhan.arkaekran.core.Col
+import com.gokhan.arkaekran.core.EmojiShow
+import com.gokhan.arkaekran.core.Led
+import com.gokhan.arkaekran.core.LedLights
+import com.gokhan.arkaekran.core.TRANSITIONS
+import com.gokhan.arkaekran.core.getInt
+import com.gokhan.arkaekran.core.putInt
 import rikka.shizuku.Shizuku
 
 /** Telefondaki ayar ekranı. */
@@ -72,6 +79,30 @@ class MainActivity : Activity() {
         }
         column.button("Arka planda kapanmasın (uygulama ayarları)") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
+
+        column.title("LED ve animasyonlar", 20f)
+        column.field("LED yazıların (birden fazlaysa | ile ayır, emoji olur)", "led.yazi", "MERHABA ✨")
+        column.choice("Yazı efekti", "led.efekt", 0, Led.EFFECTS)
+        column.choice("Yazı rengi", "led.renk", 9, Led.COLORS)
+        column.choice("Yazı stili", "led.stil", 1, Led.STYLES)
+        column.choice("Yazı hızı", "led.hiz", 2, listOf("1 (yavaş)", "2", "3", "4", "5 (hızlı)"))
+        column.choice("Gösterilecek mesaj", "led.mesaj", 0) { Led.messages(app.env) }
+        column.choice("Işık deseni", "isik.desen", 0, LedLights.NAMES)
+        column.choice("Emoji grubu", "emoji.grup", 0, EmojiShow.GROUPS.map { it.first })
+        column.choice("Emoji animasyonu", "emoji.anim", 0, EmojiShow.ANIMS)
+        column.choice("Sayfa geçiş animasyonu", "gecis", 1, TRANSITIONS)
+        val seconds = listOf(0, 5, 10, 20, 30, 60)
+        column.button("Otomatik gösteri (sayfaları sırayla gez)") {
+            val labels = seconds.map { if (it == 0) "Kapalı" else "$it saniyede bir" }.toTypedArray()
+            AlertDialog.Builder(this).setTitle("Otomatik gösteri")
+                .setItems(labels) { _, i -> app.env.putInt("oto", seconds[i]) }.show()
+        }
+        for ((label, id) in listOf("LED yazıyı göster" to "led", "Işık efektlerini göster" to "isiklar", "Emojileri göster" to "emoji", "Piksel animasyonları göster" to "piksel")) {
+            column.button("▶ $label") {
+                app.deck.open(app.deck.pages.first { it.id == id }, app.env)
+                toast("Seçildi. Arka ekran açık değilse “Arka ekrana gönder”e bas.")
+            }
         }
 
         column.title("Görünüm", 20f)
@@ -183,6 +214,24 @@ class MainActivity : Activity() {
         view.setOnClickListener(action)
         addView(view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         return view
+    }
+
+    private fun LinearLayout.choice(label: String, key: String, def: Int, options: List<String>) =
+        choice(label, key, def) { options }
+
+    /** Dokununca bütün seçenekleri listeleyen düğme. */
+    private fun LinearLayout.choice(label: String, key: String, def: Int, options: () -> List<String>) {
+        lateinit var button: Button
+        fun update() {
+            val list = options()
+            button.text = "$label: ${list[app.env.getInt(key, def).mod(list.size)]}"
+        }
+        button = button("") {
+            AlertDialog.Builder(context).setTitle(label)
+                .setItems(options().toTypedArray()) { _, i -> app.env.putInt(key, i); update() }
+                .show()
+        }
+        update()
     }
 
     private fun LinearLayout.field(label: String, key: String, def: String) {

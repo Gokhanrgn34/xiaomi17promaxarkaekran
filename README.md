@@ -1,10 +1,21 @@
 # Arka Ekran — Xiaomi 17 Pro Max
 
-Telefonun arka ekranı için tek uygulamada 59 mini uygulama.
+Telefonun arka ekranı için tek uygulamada 63 mini uygulama.
 
 ![Önizleme](docs/onizleme.png)
 
 *Resimler bilgisayarda üretilmiş örnek verili önizlemedir; telefonda yazı tipi biraz farklı görünür.*
+
+## LED ve animasyonlar
+
+![LED](docs/led.png)
+
+- **LED Yazı Stüdyosu:** 22 efekt (kayan, yanıp sönen, nefes alan, dalga, daktilo, neon, glitch…), 14 renk modu, LED nokta stili, 5 hız, hazır mesajlar. Kaydır: sağ-sol efekt, yukarı-aşağı renk. Dokun: düğmeler.
+- **LED Işık Efektleri:** 20 desen. Basılı tut: otomatik değişsin.
+- **Emoji Gösterisi:** 8 grupta emoji, 10 animasyon. Dokun: sıradaki, yukarı-aşağı: grup, sağ-sol: animasyon, basılı tut: otomatik.
+- **Piksel Animasyonlar** ve 10 **sayfa geçiş animasyonu**, otomatik gösteri modu.
+
+Efektler kesilmesin istiyorsan *Arka ekran hep açık kalsın* seçeneğini aç.
 
 ## Kurulum
 
