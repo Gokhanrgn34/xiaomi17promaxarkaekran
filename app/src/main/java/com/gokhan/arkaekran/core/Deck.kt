@@ -453,6 +453,27 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
         else current.longPress(x - Panel.pageX(env), y - Panel.PAGE_Y, env)
     }
 
+    private fun dragTarget(x: Float, y: Float, env: Env): Boolean {
+        if (menu || inCall || !current.usesDrag) return false
+        val edge = y > 500 || (if (Panel.cameraRight(env)) x > Panel.W - Panel.inset(env) else x < Panel.inset(env) && !fullScreen(env, current))
+        return !edge
+    }
+
+    /** Parmak sürüklenirken; sayfa akıcı kaydırma istiyorsa true döner. [dx],[dy] panel birimidir. */
+    fun drag(x: Float, y: Float, dx: Float, dy: Float, env: Env): Boolean {
+        if (!dragTarget(x, y, env)) return false
+        touchedAt = env.uptime()
+        current.drag(dx, dy, env)
+        return true
+    }
+
+    fun fling(x: Float, y: Float, vx: Float, vy: Float, env: Env): Boolean {
+        if (!dragTarget(x, y, env)) return false
+        touchedAt = env.uptime()
+        current.fling(vx, vy, env)
+        return true
+    }
+
     /** [x], [y] kaydırmanın başladığı nokta. */
     fun swipe(dir: Dir, x: Float, y: Float, env: Env) {
         touchedAt = env.uptime()

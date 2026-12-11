@@ -28,6 +28,7 @@ class PanelView(context: Context, private val deck: Deck, private val simulate: 
     private var scale = 1f
     private var dx = 0f
     private var dy = 0f
+    private var dragging = false
     var onVideo: ((File?) -> Unit)? = null
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
@@ -44,8 +45,22 @@ class PanelView(context: Context, private val deck: Deck, private val simulate: 
             invalidate()
         }
 
+        override fun onScroll(first: MotionEvent?, last: MotionEvent, dx: Float, dy: Float): Boolean {
+            val a = first ?: return false
+            if (!dragging && !deck.drag(lx(a.x), ly(a.y), 0f, 0f, env)) return false
+            dragging = true
+            deck.drag(lx(a.x), ly(a.y), dx / scale, dy / scale, env)
+            invalidate()
+            return true
+        }
+
         override fun onFling(first: MotionEvent?, last: MotionEvent, vx: Float, vy: Float): Boolean {
             val a = first ?: return false
+            if (dragging) {
+                deck.fling(lx(a.x), ly(a.y), vx / scale, vy / scale, env)
+                invalidate()
+                return true
+            }
             val mx = (last.x - a.x) / scale
             val my = (last.y - a.y) / scale
             if (maxOf(abs(mx), abs(my)) < 60) return false
@@ -74,7 +89,10 @@ class PanelView(context: Context, private val deck: Deck, private val simulate: 
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.action == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
+        if (event.action == MotionEvent.ACTION_DOWN) {
+            dragging = false
+            parent?.requestDisallowInterceptTouchEvent(true)
+        }
         return gestures.onTouchEvent(event)
     }
 

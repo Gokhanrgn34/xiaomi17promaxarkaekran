@@ -119,6 +119,10 @@ abstract class Page(val id: String, val title: String, val category: String) {
     open val needs: Set<Need> get() = emptySet()
     /** true ise tam ekran modunda bütün panele (kameraların çevresi dahil) çizer. */
     open val full: Boolean get() = false
+    /** true ise parmakla sürükleme [drag] ve fırlatma [fling] olarak gelir (akıcı liste). */
+    open val usesDrag: Boolean get() = false
+    open fun drag(dx: Float, dy: Float, env: Env) {}
+    open fun fling(vx: Float, vy: Float, env: Env) {}
     /** Çizim alanı; [full] sayfalar tam ekranda 976×596 alır. */
     var vw = W
     var vh = H
