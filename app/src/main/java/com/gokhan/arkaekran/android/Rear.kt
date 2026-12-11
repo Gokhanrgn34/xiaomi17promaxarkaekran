@@ -136,21 +136,33 @@ object Rear {
         lentTask = task
         sleeping = false
         val id = displayId(context)
-        val dpi = (context.applicationContext as App).env.get("dpi", "0")
-        if (dpi != "0") {
-            val before = exec("wm", "density", "-d", id.toString())
-            val old = before?.let { Regex("Override density: (\\d+)").find(it)?.groupValues?.get(1) }
-            (context.applicationContext as App).env.put("dpi.eski", old ?: "")
-            exec("wm", "density", dpi, "-d", id.toString())
-        }
+        applyDensity(context)
         exec("input", "-d", id.toString(), "keyevent", "KEYCODE_WAKEUP")
         exec("appops", "set", context.packageName, "SYSTEM_ALERT_WINDOW", "allow")
         main.postDelayed({ RearControls.show(context.applicationContext) }, 400)
     }
 
+    @Volatile private var densitySaved = false
+
+    /**
+     * Arka ekran yalnızca 596 piksel yüksekliğinde; telefon yoğunluğuyla açılan uygulamalar sığmıyor.
+     * Açılan uygulamalar için yoğunluk düşürülür (varsayılan 240), geri dönünce eski değer yüklenir.
+     */
+    private fun applyDensity(context: Context) {
+        val env = (context.applicationContext as App).env
+        val dpi = env.get("dpi", "240")
+        if (dpi == "0" || densitySaved) return
+        val id = displayId(context).toString()
+        val before = exec("wm", "density", "-d", id)
+        env.put("dpi.eski", before?.let { Regex("Override density: (\\d+)").find(it)?.groupValues?.get(1) } ?: "")
+        densitySaved = true
+        exec("wm", "density", dpi, "-d", id)
+    }
+
     private fun restoreDensity(context: Context) {
         val env = (context.applicationContext as App).env
-        if (env.get("dpi", "0") == "0") return
+        if (!densitySaved) return
+        densitySaved = false
         val old = env.get("dpi.eski", "")
         val id = displayId(context).toString()
         if (old.isEmpty()) exec("wm", "density", "reset", "-d", id) else exec("wm", "density", old, "-d", id)
@@ -166,6 +178,7 @@ object Rear {
                 return@execute
             }
             val id = displayId(app)
+            applyDensity(app)
             val name = component.flattenToString()
             // Önce doğrudan arka ekranda tam ekran başlatılır; ön ekranda açıp taşımak takılmalara yol açıyordu.
             val started = exec("am", "start", "--display", id.toString(), "--windowingMode", "1", "-n", name)

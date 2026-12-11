@@ -41,9 +41,33 @@ object RearControls {
                 text.setOnClickListener { action() }
                 row.addView(text, LinearLayout.LayoutParams(84, 72).apply { marginStart = 10 })
             }
-            button("◀") { Rear.back(context) }
-            button("⌂") { Rear.bringBack(context, reopen = true) }
-            button("✕") { Rear.bringBack(context, reopen = false) }
+            // Küçük bir tutamaç; dokununca düğmeler açılır, 4 sn sonra tekrar kapanır.
+            val buttons = ArrayList<TextView>()
+            val handle = TextView(window)
+            val collapse = Runnable { buttons.forEach { it.visibility = android.view.View.GONE } }
+            handle.text = "⋮"
+            handle.setTextColor(0xCCFFFFFF.toInt())
+            handle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 30f)
+            handle.gravity = Gravity.CENTER
+            handle.background = GradientDrawable().apply { setColor(0x66000000); cornerRadius = 24f }
+            handle.setOnClickListener {
+                val open = buttons.first().visibility != android.view.View.VISIBLE
+                handle.removeCallbacks(collapse)
+                buttons.forEach { it.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE }
+                if (open) handle.postDelayed(collapse, 4000)
+            }
+            fun small(label: String, action: () -> Unit) {
+                button(label) { action(); collapse.run() }
+                val t = row.getChildAt(row.childCount - 1) as TextView
+                t.visibility = android.view.View.GONE
+                t.layoutParams = LinearLayout.LayoutParams(64, 56).apply { marginEnd = 8 }
+                t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 28f)
+                buttons.add(t)
+            }
+            small("◀") { Rear.back(context) }
+            small("⌂") { Rear.bringBack(context, reopen = true) }
+            small("✕") { Rear.bringBack(context, reopen = false) }
+            row.addView(handle, LinearLayout.LayoutParams(48, 56))
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,

@@ -377,7 +377,7 @@ class MainActivity : Activity() {
         }
         column.choice("Mini başlatıcı yönü", "launcher.yon", 1, listOf("Otomatik (telefonu yan çevirince)", "Yatay", "Dikey (sağa yatık)", "Dikey (sola yatık)"))
         column.picker("Mini başlatıcı sütun sayısı", "launcher.sutun", listOf(0, 3, 4, 5, 6, 7, 8), { if (it == 0) "Otomatik" else "$it" }, 0)
-        column.picker("Yansıtılan uygulamanın yazı sıklığı (DPI)", "dpi", listOf(0, 200, 260, 320, 380, 450), { if (it == 0) "Değiştirme" else "$it" }, 0)
+        column.picker("Arka ekranda açılan uygulamanın yoğunluğu (düşük = daha çok sığar)", "dpi", listOf(0, 200, 240, 280, 320, 380), { if (it == 0) "Değiştirme" else "$it" }, 240)
         column.title("Hızlı ayar kutucukları ve widget", 17f)
         column.button("“Arka Ekran” kutucuğunu panele ekle") { addTile(ToggleTile::class.java, "Arka Ekran") }
         column.button("“Arkaya Yansıt” kutucuğunu panele ekle") { addTile(MirrorTile::class.java, "Arkaya Yansıt") }
