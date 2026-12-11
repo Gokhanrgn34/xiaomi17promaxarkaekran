@@ -15,6 +15,7 @@ import android.widget.TextView
 object RearControls {
     private var view: LinearLayout? = null
     private var manager: WindowManager? = null
+    private var edgeView: android.view.View? = null
 
     fun show(context: Context) {
         hide()
@@ -53,6 +54,23 @@ object RearControls {
             params.y = 8
             manager = window.getSystemService(WindowManager::class.java).also { it.addView(row, params) }
             view = row
+            // Sağ kenardan sola çekme: geri / ana menü.
+            val edge = android.view.View(window)
+            var startX = 0f
+            edge.setOnTouchListener { _, e ->
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> startX = e.rawX
+                    android.view.MotionEvent.ACTION_UP -> if (startX - e.rawX > 70) Rear.backOrHome(context)
+                }
+                true
+            }
+            val edgeParams = WindowManager.LayoutParams(
+                40, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
+            )
+            edgeParams.gravity = Gravity.END or Gravity.TOP
+            manager?.addView(edge, edgeParams)
+            edgeView = edge
         }
     }
 
@@ -60,5 +78,7 @@ object RearControls {
         val v = view ?: return
         view = null
         runCatching { manager?.removeView(v) }
+        edgeView?.let { e -> runCatching { manager?.removeView(e) } }
+        edgeView = null
     }
 }

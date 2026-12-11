@@ -166,11 +166,21 @@ object Rear {
                 return@execute
             }
             val id = displayId(app)
-            // Uygulama zaten çalışıyorsa görevi doğrudan taşınır.
-            val running = tasks().firstOrNull { it.component.startsWith("$pkg/") }
-            val task = if (running != null && exec("am", "display", "move-stack", running.id, id.toString()) != null) running.id
-            else startAndMove(component.flattenToString(), "$pkg/", id)
-            if (task == null) toast(app, "Uygulama arka ekrana taşınamadı") else lend(app, task)
+            val name = component.flattenToString()
+            // Önce doğrudan arka ekranda tam ekran başlatılır; ön ekranda açıp taşımak takılmalara yol açıyordu.
+            val started = exec("am", "start", "--display", id.toString(), "--windowingMode", "1", "-n", name)
+                ?: exec("am", "start", "--display", id.toString(), "-n", name)
+            var task: String? = null
+            if (started != null) {
+                Thread.sleep(600)
+                val found = tasks().filter { it.component.startsWith("$pkg/") }
+                val onRear = found.firstOrNull { it.display == id }
+                task = onRear?.id ?: found.firstOrNull()?.let { t ->
+                    if (exec("am", "display", "move-stack", t.id, id.toString()) != null) t.id else null
+                }
+            }
+            if (task == null) task = startAndMove(name, "$pkg/", id)
+            if (task == null) toast(app, "Uygulama arka ekrana açılamadı") else lend(app, task)
         }
     }
 
@@ -214,6 +224,18 @@ object Rear {
     }
 
     fun back(context: Context) = command(context, "input", "-d", displayId(context).toString(), "keyevent", "KEYCODE_BACK")
+
+    /** Sağdan çekme: bir önceki ekrana döner; uygulamadan çıkılmışsa mini başlatıcıya (ana menüye) geçer. */
+    fun backOrHome(context: Context) {
+        val app = context.applicationContext
+        val task = lentTask ?: return
+        shell.execute {
+            exec("input", "-d", displayId(app).toString(), "keyevent", "KEYCODE_BACK")
+            Thread.sleep(500)
+            val left = tasks().firstOrNull { it.id == task }
+            if (left == null || !left.visible) main.post { bringBack(app, reopen = true) }
+        }
+    }
 
     fun wake(context: Context) {
         val id = displayId(context)

@@ -73,14 +73,17 @@ class RearBrightness : Page("parlaklik", "Arka Ekran Parlaklığı", "Telefon") 
 /** Arka ekran için küçük başlatıcı: seçilen uygulama arka ekrana açılır. */
 class MiniLauncher : Page("launcher", "Mini Başlatıcı", "Telefon") {
     override val usesSwipe get() = true
-    override val fps get() = 2
-    private var first = 0
+    override val fps get() = if (Math.abs(target - shown) > 0.01f) 40 else 2
+    /** Kaydırma konumu satır cinsinden; hedefe doğru yumuşakça gider. */
+    private var shown = 0f
+    private var target = 0
+    private var lastAt = 0L
 
     private fun list(env: Env): List<AppInfo> {
         val favorites = env.get("favori", "").split(',').filter { it.isNotEmpty() }
         return env.apps().sortedBy { favorites.indexOf(it.pkg).let { i -> if (i < 0) 999 else i } }
     }
-    private fun cell(i: Int) = Button((i % 5) * 128f + 2, 52f + (i / 5) * 142f, 124f, 138f)
+    private fun cell(i: Int, row: Float = 0f) = Button((i % 5) * 128f + 2, 52f + ((i / 5) - row) * 142f, 124f, 138f)
 
     override fun draw(p: Painter, env: Env) {
         val apps = list(env)
@@ -88,27 +91,42 @@ class MiniLauncher : Page("launcher", "Mini Başlatıcı", "Telefon") {
         p.text(hm(c), 16f, 24f, 34f, Col.WHITE, Align.LEFT, bold = true)
         p.text("%${env.battery().level}", W - 16, 24f, 30f, Col.WHITE, Align.RIGHT)
         if (apps.isEmpty()) { p.text("Uygulama listesi alınamadı", W / 2, H / 2, 30f, Col.GRAY); return }
-        first = first.coerceIn(0, (apps.size - 1) / 15 * 15)
-        p.text("${first / 15 + 1}/${(apps.size + 14) / 15} ↔", W / 2, 24f, 24f, Col.GRAY)
-        for ((i, app) in apps.drop(first).take(15).withIndex()) {
-            val b = cell(i)
+        val rows = (apps.size + 4) / 5
+        target = target.coerceIn(0, maxOf(0, rows - 3))
+        val now = env.uptime()
+        val dt = ((now - lastAt) / 1000f).coerceIn(0f, 0.1f)
+        lastAt = now
+        shown += (target - shown) * minOf(1f, dt * 12)
+        p.text("↕", W / 2, 24f, 24f, Col.GRAY)
+        p.save()
+        p.clip(0f, 50f, W, H - 50f)
+        for ((i, app) in apps.withIndex()) {
+            if (i / 5 < shown - 1 || i / 5 > shown + 3) continue
+            val b = cell(i, shown)
             if (!p.icon("app:${app.pkg}", b.x + 20, b.y + 6, 84f)) {
                 p.rect(b.x + 20, b.y + 6, 84f, 84f, Col.ACCENTS[Math.floorMod(app.pkg.hashCode(), 7)], 24f)
                 p.text(app.label.take(1), b.x + 62, b.y + 48, 44f, Col.BG, bold = true)
             }
             p.text(fit(p, app.label, 20f, 120f), b.x + 62, b.y + 112, 20f, Col.WHITE)
         }
+        p.restore()
     }
 
     override fun tap(x: Float, y: Float, env: Env) {
-        val i = (0 until 15).firstOrNull { cell(it).hit(x, y) } ?: return
-        val app = list(env).getOrNull(first + i) ?: return
+        if (y < 50) return
+        val apps = list(env)
+        val i = apps.indices.firstOrNull { cell(it, shown).hit(x, y) } ?: return
+        val app = apps[i]
         env.vibrate(30)
         env.action("uygulama:${app.pkg}")
     }
 
     override fun swipe(dir: Dir, env: Env) {
-        first = maxOf(0, first + if (dir == Dir.LEFT || dir == Dir.UP) 15 else -15)
+        // Yukarı kaydırınca liste yukarı gider (alt satırlar gelir).
+        when (dir) {
+            Dir.UP, Dir.LEFT -> target += 3
+            Dir.DOWN, Dir.RIGHT -> target -= 3
+        }
     }
 }
 
