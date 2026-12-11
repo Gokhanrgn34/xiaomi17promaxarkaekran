@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import com.gokhan.arkaekran.core.Col
 import com.gokhan.arkaekran.core.Deck
@@ -29,6 +30,20 @@ class PanelView(context: Context, private val deck: Deck, private val simulate: 
     private var dx = 0f
     private var dy = 0f
     private var dragging = false
+    private var pinchTotal = 1f
+    private var pinched = false
+    private val pinch = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleBegin(d: ScaleGestureDetector): Boolean { pinchTotal = 1f; return true }
+        override fun onScale(d: ScaleGestureDetector): Boolean {
+            pinchTotal *= d.scaleFactor
+            if (!pinched && (pinchTotal > 1.2f || pinchTotal < 0.83f)) {
+                pinched = true
+                deck.pinch(pinchTotal > 1f, env)
+                invalidate()
+            }
+            return true
+        }
+    })
     var onVideo: ((File?) -> Unit)? = null
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
@@ -92,6 +107,13 @@ class PanelView(context: Context, private val deck: Deck, private val simulate: 
         if (event.action == MotionEvent.ACTION_DOWN) {
             dragging = false
             parent?.requestDisallowInterceptTouchEvent(true)
+        }
+        pinch.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) pinched = false
+        // İki parmak varken veya bir kez sıkıştırılınca tek parmak hareketleri sayılmaz.
+        if (pinch.isInProgress || pinched || event.pointerCount > 1) {
+            if (event.actionMasked == MotionEvent.ACTION_UP) pinched = false
+            return true
         }
         return gestures.onTouchEvent(event)
     }

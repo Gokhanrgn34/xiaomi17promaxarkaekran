@@ -78,18 +78,35 @@ object RearControls {
             params.y = 8
             manager = window.getSystemService(WindowManager::class.java).also { it.addView(row, params) }
             view = row
-            // Sağ kenardan sola çekme: geri / ana menü.
+            // Sağ kenardan sola çekme: kısa = geri, çekip basılı tut = ana menü.
             val edge = android.view.View(window)
             var startX = 0f
+            var pulled = false
+            var homed = false
+            val goHome = Runnable {
+                if (pulled) {
+                    homed = true
+                    edge.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    Rear.home(context)
+                }
+            }
             edge.setOnTouchListener { _, e ->
                 when (e.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> startX = e.rawX
-                    android.view.MotionEvent.ACTION_UP -> if (startX - e.rawX > 70) Rear.backOrHome(context)
+                    android.view.MotionEvent.ACTION_DOWN -> { startX = e.rawX; pulled = false; homed = false }
+                    android.view.MotionEvent.ACTION_MOVE -> if (!pulled && startX - e.rawX > 60) {
+                        pulled = true
+                        edge.postDelayed(goHome, 600)
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        edge.removeCallbacks(goHome)
+                        if (e.actionMasked == android.view.MotionEvent.ACTION_UP && pulled && !homed) Rear.backOrHome(context)
+                        pulled = false
+                    }
                 }
                 true
             }
             val edgeParams = WindowManager.LayoutParams(
-                40, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                64, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
             )
             edgeParams.gravity = Gravity.END or Gravity.TOP

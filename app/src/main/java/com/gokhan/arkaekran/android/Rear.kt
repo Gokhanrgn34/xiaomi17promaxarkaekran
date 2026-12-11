@@ -238,15 +238,24 @@ object Rear {
 
     fun back(context: Context) = command(context, "input", "-d", displayId(context).toString(), "keyevent", "KEYCODE_BACK")
 
-    /** Sağdan çekme: bir önceki ekrana döner; uygulamadan çıkılmışsa mini başlatıcıya (ana menüye) geçer. */
+    /** Sağdan kısa çekme: bir önceki ekran. Uygulama tamamen kapandıysa ana menüye geçer. */
     fun backOrHome(context: Context) {
         val app = context.applicationContext
         val task = lentTask ?: return
         shell.execute {
-            exec("input", "-d", displayId(app).toString(), "keyevent", "KEYCODE_BACK")
-            Thread.sleep(500)
-            val left = tasks().firstOrNull { it.id == task }
-            if (left == null || !left.visible) main.post { bringBack(app, reopen = true) }
+            exec("input", "-d", displayId(app).toString(), "keyevent", "4")
+            Thread.sleep(600)
+            if (tasks().none { it.id == task }) main.post { bringBack(app, reopen = true) }
+        }
+    }
+
+    /** Sağdan çekip basılı tutma: uygulamayı kapatıp mini başlatıcıya (ana menü) döner. */
+    fun home(context: Context) {
+        val app = context.applicationContext
+        val task = lentTask
+        shell.execute {
+            if (task != null) exec("am", "task", "remove", task) ?: exec("am", "display", "move-stack", task, "0")
+            main.post { bringBack(app, reopen = true) }
         }
     }
 

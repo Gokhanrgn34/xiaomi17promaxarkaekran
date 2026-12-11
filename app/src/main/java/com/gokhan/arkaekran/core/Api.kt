@@ -121,6 +121,10 @@ abstract class Page(val id: String, val title: String, val category: String) {
     open val full: Boolean get() = false
     /** true ise parmakla sürükleme [drag] ve fırlatma [fling] olarak gelir (akıcı liste). */
     open val usesDrag: Boolean get() = false
+    /** true ise "tam ekran" ayarından bağımsız bütün panele çizer. */
+    open val alwaysFull: Boolean get() = false
+    /** İki parmakla açma ([out]) veya daraltma. */
+    open fun pinch(out: Boolean, env: Env) {}
     open fun drag(dx: Float, dy: Float, env: Env) {}
     open fun fling(vx: Float, vy: Float, env: Env) {}
     /** Çizim alanı; [full] sayfalar tam ekranda 976×596 alır. */

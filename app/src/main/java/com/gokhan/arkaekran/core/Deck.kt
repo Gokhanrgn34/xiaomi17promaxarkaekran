@@ -275,7 +275,7 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
         return listOf(Button(x, 508f, 180f, 76f), Button(x + 196, 508f, 248f, 76f), Button(x + 460, 508f, 180f, 76f))
     }
 
-    private fun fullScreen(env: Env, page: Page) = page.full && env.getInt("tam", 1) == 1
+    private fun fullScreen(env: Env, page: Page) = page.alwaysFull || (page.full && env.getInt("tam", 1) == 1)
 
     private fun render(p: Painter, env: Env, page: Page) {
         p.save()
@@ -451,6 +451,12 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
         if (onCamera) { openMenu(); return }
         if (fullScreen(env, current)) current.longPress(x, y, env)
         else current.longPress(x - Panel.pageX(env), y - Panel.PAGE_Y, env)
+    }
+
+    fun pinch(out: Boolean, env: Env) {
+        if (menu || inCall) return
+        touchedAt = env.uptime()
+        current.pinch(out, env)
     }
 
     private fun dragTarget(x: Float, y: Float, env: Env): Boolean {

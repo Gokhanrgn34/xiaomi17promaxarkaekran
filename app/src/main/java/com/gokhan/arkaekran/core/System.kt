@@ -75,6 +75,7 @@ class RearBrightness : Page("parlaklik", "Arka Ekran Parlaklığı", "Telefon") 
 /** Arka ekran için küçük başlatıcı: seçilen uygulama arka ekrana açılır. */
 class MiniLauncher : Page("launcher", "Mini Başlatıcı", "Telefon") {
     override val full get() = true
+    override val alwaysFull get() = true
     override val usesSwipe get() = true
     override val usesDrag get() = true
     override val needs get() = setOf(Need.TILT)
@@ -110,9 +111,20 @@ class MiniLauncher : Page("launcher", "Mini Başlatıcı", "Telefon") {
     }
 
     // Çalışma alanı (sayfa koordinatları) ve onun içinde dönmüş "sanal" alan.
-    private val rx get() = inset
-    private val rw get() = vw - inset
-    private val rh get() = if (vh > 500f) 498f else vh
+    private var wide = false
+    private val rx get() = if (wide) 0f else inset
+    private val rw get() = vw - rx
+    private val rh get() = if (vh > 500f && !wide) 498f else vh
+
+    /** 0 kameralardan sonrası, 1 bütün ekran, 2 otomatik (yatayda kameradan sonra, dikeyde tam). */
+    private fun setup(env: Env, m: Int) {
+        wide = when (env.getInt("launcher.tam", 2)) { 1 -> true; 0 -> false; else -> m != 1 }
+    }
+
+    override fun pinch(out: Boolean, env: Env) {
+        env.putInt("launcher.tam", if (out) 1 else 0)
+        env.vibrate(20)
+    }
 
     private fun virtualSize(m: Int) = if (m == 1) rw to rh else rh to rw
 
@@ -136,6 +148,7 @@ class MiniLauncher : Page("launcher", "Mini Başlatıcı", "Telefon") {
         }
         val apps = list(env)
         val m = mode(env)
+        setup(env, m)
         val l = layout(env, m)
         val cols = l[0]; val cell = l[1]; val icon = l[2]; val rowH = l[3]; val w = l[4]; val h = l[5]
         val top = 46f
@@ -191,6 +204,7 @@ class MiniLauncher : Page("launcher", "Mini Başlatıcı", "Telefon") {
         if (abs(velocity) > 40f) { velocity = 0f; return }
         val apps = list(env)
         val m = mode(env)
+        setup(env, m)
         val l = layout(env, m)
         val (u, v) = toVirtual(x, y, m)
         if (v < 46f || u < 0f || u >= l[4]) return
