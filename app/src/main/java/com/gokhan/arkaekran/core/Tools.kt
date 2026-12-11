@@ -264,6 +264,7 @@ class Calculator : Page("hesap", "Hesap Makinesi", "Araçlar") {
 }
 
 class Flashlight : Page("fener", "Fener ve Işık", "Araçlar") {
+    override val full get() = true
     private var mode = 0
     private var torch = false
     private var startedAt = 0L
@@ -282,8 +283,8 @@ class Flashlight : Page("fener", "Fener ve Işık", "Araçlar") {
             4 -> if (sosOn(t)) -1 else Col.BG
             else -> Col.ACCENTS[(t / 200 % Col.ACCENTS.size).toInt()]
         }
-        p.rect(0f, 0f, W, 385f, color, 40f)
-        p.text(names[mode], W / 2, 350f, 32f, Col.GRAY, bold = true)
+        p.rect(0f, 0f, vw, 385f + (vh - H), color, 40f)
+        p.text(names[mode], vw / 2, 350f, 32f, Col.GRAY, bold = true)
         torchButton.draw(p, if (torch) "Flaşı kapat" else "Flaşı aç", if (torch) Col.YELLOW else Col.DARK, if (torch) Col.BG else Col.WHITE)
     }
     override fun tap(x: Float, y: Float, env: Env) {

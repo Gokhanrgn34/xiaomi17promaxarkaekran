@@ -1,53 +1,100 @@
 package com.gokhan.arkaekran.android
 
-import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Color
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.Display
-import android.view.GestureDetector
-import android.view.MotionEvent
+import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
-import com.gokhan.arkaekran.core.Dir
-import com.gokhan.arkaekran.core.Page
+import android.widget.FrameLayout
+import android.widget.VideoView
+import com.gokhan.arkaekran.core.Panel
+import com.gokhan.arkaekran.core.getInt
+import java.io.File
 import java.lang.ref.WeakReference
-import kotlin.math.abs
 
 /** Arka ekrandaki tek penceremiz. */
 open class RearActivity : Activity() {
     protected open val isRear get() = (display?.displayId ?: Display.DEFAULT_DISPLAY) != Display.DEFAULT_DISPLAY
+    protected open val simulate get() = false
 
     private val app get() = application as App
+    private lateinit var root: FrameLayout
+    private lateinit var view: PanelView
+    private var video: VideoView? = null
+    private var videoFile: File? = null
     private var visible = false
+    private var appliedBrightness = -1
+    private var keptOn = false
+
     /** Pencere gerçekten arka ekranda mı (ön ekrandan taşınmış olabilir). */
     val onRear get() = isRear
     val showing get() = visible
-    private lateinit var view: DeckView
-    private val handler = Handler(Looper.getMainLooper())
-    private val tick = object : Runnable {
-        override fun run() {
-            app.deck.pages.forEach { it.background(app.env) }
-            view.invalidate()
-            handler.postDelayed(this, 1000)
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
-        view = DeckView(this)
-        setContentView(view)
+        view = PanelView(this, app.deck, simulate)
+        view.onVideo = { file -> view.post { showVideo(file) } }
+        root = FrameLayout(this)
+        root.addView(view)
+        setContentView(root)
         window.setDecorFitsSystemWindows(false)
         window.insetsController?.hide(WindowInsets.Type.systemBars())
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
+    }
+
+    private fun showVideo(file: File?) {
+        applyWindow()
+        if (file == videoFile) return
+        videoFile = file
+        video?.let { it.stopPlayback(); root.removeView(it) }
+        video = null
+        if (file == null || root.width == 0) return
+        val player = VideoView(this)
+        val scale = minOf(root.width / Panel.W, root.height / Panel.H)
+        val full = app.env.getInt("tam", 1) == 1
+        val left = if (full) 0f else Panel.pageX(app.env)
+        val width = if (full) Panel.W else 640f
+        // Alttaki düğmeler görünür kalsın diye video çubuğun üstünde biter.
+        val params = FrameLayout.LayoutParams((width * scale).toInt(), (500 * scale).toInt(), Gravity.TOP or Gravity.START)
+        params.leftMargin = ((root.width - Panel.W * scale) / 2 + left * scale).toInt()
+        params.topMargin = ((root.height - Panel.H * scale) / 2).toInt()
+        player.setVideoPath(file.path)
+        player.setOnPreparedListener { media ->
+            media.isLooping = true
+            if (app.env.getInt("slayt.ses", 0) != 1) media.setVolume(0f, 0f)
+            player.start()
+        }
+        player.setZOrderMediaOverlay(true)
+        player.isClickable = false
+        root.addView(player, params)
+        video = player
+    }
+
+    /** Parlaklık ve "ekran açık kalsın" ayarlarını pencereye uygular. */
+    private fun applyWindow() {
+        val brightness = if (Rear.sleeping && !simulate) 1 else app.env.getInt("parlaklik", 100).coerceIn(10, 100)
+        if (brightness != appliedBrightness) {
+            appliedBrightness = brightness
+            window.attributes = window.attributes.apply {
+                screenBrightness = if (brightness >= 100) -1f else brightness / 100f
+            }
+        }
+        val keep = app.env.get("acik", "0") == "1" && !Rear.sleeping
+        if (keep != keptOn) {
+            keptOn = keep
+            if (keep) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    fun refresh() = runOnUiThread {
+        applyWindow()
+        view.invalidate()
     }
 
     override fun onStart() {
@@ -57,83 +104,23 @@ open class RearActivity : Activity() {
             current = WeakReference(this)
             cameraOpen = false
         }
-        if (app.env.get("acik", "0") == "1") window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        applyWindow()
         app.deck.start(app.env)
-        handler.post(tick)
+        view.invalidate()
     }
 
     override fun onStop() {
         visible = false
-        handler.removeCallbacks(tick)
-        app.env.watch(emptySet())
-        app.deck.stop(app.env)
+        showVideo(null)
+        view.release()
+        // Önizleme kapanırken arka ekrandaki sayfa durdurulmaz.
+        if (this !is PreviewActivity || current?.get()?.showing != true) app.deck.stop(app.env)
         super.onStop()
     }
 
     override fun onDestroy() {
         if (current?.get() === this) current = null
         super.onDestroy()
-    }
-
-    @SuppressLint("ViewConstructor")
-    private inner class DeckView(context: Context) : View(context) {
-        private val painter = CanvasPainter(context)
-        private var scale = 1f
-        private var dx = 0f
-        private var dy = 0f
-
-        private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent) = true
-            override fun onSingleTapUp(e: MotionEvent): Boolean {
-                app.deck.tap(lx(e.x), ly(e.y), app.env)
-                invalidate()
-                return true
-            }
-
-            override fun onLongPress(e: MotionEvent) {
-                app.deck.longPress(lx(e.x), ly(e.y), app.env)
-                invalidate()
-            }
-
-            override fun onFling(first: MotionEvent?, last: MotionEvent, vx: Float, vy: Float): Boolean {
-                val a = first ?: return false
-                val mx = (last.x - a.x) / scale
-                val my = (last.y - a.y) / scale
-                if (maxOf(abs(mx), abs(my)) < 50) return false
-                val dir = if (abs(mx) > abs(my)) { if (mx > 0) Dir.RIGHT else Dir.LEFT } else { if (my > 0) Dir.DOWN else Dir.UP }
-                app.deck.swipe(dir, app.env)
-                invalidate()
-                return true
-            }
-        })
-
-        private fun lx(x: Float) = (x - dx) / scale
-        private fun ly(y: Float) = (y - dy) / scale
-
-        @SuppressLint("ClickableViewAccessibility")
-        override fun onTouchEvent(event: MotionEvent) = gestures.onTouchEvent(event)
-
-        override fun onDraw(canvas: Canvas) {
-            canvas.drawColor(Color.BLACK)
-            // Arka panelde kameraların kapladığı şerit (976 pikselin 296'sı) boş bırakılır.
-            val cut = if (isRear) width * (app.env.get("kamera.pay", "296").toIntOrNull() ?: 296) / 976f else 0f
-            val onRight = app.env.get("kamera.sag", "0") == "1"
-            val free = width - cut
-            scale = minOf(free / (Page.W + 36), height / 596f)
-            dx = (if (onRight) 0f else cut) + (free - Page.W * scale) / 2
-            dy = (height - 560f * scale) / 2
-            painter.canvas = canvas
-            canvas.save()
-            canvas.translate(dx, dy)
-            canvas.scale(scale, scale)
-            canvas.clipRect(0f, 0f, Page.W, 566f)
-            app.env.watch(app.deck.needs)
-            app.deck.draw(painter, app.env)
-            canvas.restore()
-            val fps = app.deck.fps
-            if (fps > 1) postInvalidateDelayed(1000L / fps)
-        }
     }
 
     companion object {
@@ -144,7 +131,8 @@ open class RearActivity : Activity() {
     }
 }
 
-/** Telefonun ön ekranında deneme. */
+/** Telefonun ön ekranında, kameralarıyla birlikte arka ekran benzetimi. */
 class PreviewActivity : RearActivity() {
     override val isRear get() = false
+    override val simulate get() = true
 }

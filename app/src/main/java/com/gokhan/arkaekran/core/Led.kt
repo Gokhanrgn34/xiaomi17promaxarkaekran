@@ -52,6 +52,26 @@ fun graphemes(s: String): List<String> {
     return out
 }
 
+/**
+ * Bir seçeneğin değeri: tek seçim, işaretlenenleri sırayla veya rastgele.
+ * `<key>.mod` 0/1/2, `<key>.sec` işaretli sıralar (boşsa hepsi), `<key>.sure` saniye.
+ */
+fun pick(env: Env, key: String, count: Int, def: Int = 0): Int {
+    val mode = env.getInt("$key.mod", 0)
+    if (mode == 0) return env.getInt(key, def).mod(count)
+    val marked = env.get("$key.sec", "").split(',').mapNotNull { it.toIntOrNull() }.filter { it in 0 until count }
+    val list = marked.ifEmpty { (0 until count).toList() }
+    val slot = (env.uptime() / (env.getInt("$key.sure", 6).coerceAtLeast(1) * 1000L)).toInt()
+    if (mode == 1) return list[slot.mod(list.size)]
+    return list[(noise(slot, key.hashCode()) * 9973).toInt().mod(list.size)]
+}
+
+/** Elle değiştirince otomatik seçim kapanır. */
+fun choose(env: Env, key: String, value: Int) {
+    env.putInt("$key.mod", 0)
+    env.putInt(key, value)
+}
+
 /** Ayar ekranı ile arka ekranın ortak seçenek listeleri. */
 object Led {
     val EFFECTS = listOf(
@@ -85,23 +105,25 @@ object Led {
 }
 
 class LedStudio : Page("led", "LED Yazı Stüdyosu", "LED") {
+    override val full get() = true
     override val fps get() = 40
     override val usesSwipe get() = true
-    override val immersive get() = true
     private var panelUntil = 0L
     private var start = 0L
     private val buttons = listOf("Efekt", "Renk", "Stil", "Hız", "Mesaj")
 
     private class Glyph(val s: String, val index: Int, val x: Float, val y: Float, val w: Float, val word: Int)
 
+    private var textScale = 1f
+    private var left = 0f
+    private var areaW = W
     private fun button(i: Int) = Button(4f + i * 127f, 400f, 122f, 76f)
-    private fun effect(env: Env) = env.getInt("led.efekt", 0).mod(Led.EFFECTS.size)
     private fun message(env: Env) = Led.messages(env).let { it[env.getInt("led.mesaj", 0).mod(it.size)] }
 
     override fun enter(env: Env) { start = env.uptime() }
 
     private fun change(env: Env, key: String, delta: Int, size: Int) {
-        env.putInt(key, (env.getInt(key, if (key == "led.hiz") 2 else 0) + delta).mod(size))
+        choose(env, key, (env.getInt(key, if (key == "led.hiz") 2 else 0) + delta).mod(size))
         start = env.uptime()
         panelUntil = env.uptime() + 3500
     }
@@ -115,7 +137,7 @@ class LedStudio : Page("led", "LED Yazı Stüdyosu", "LED") {
 
     override fun tap(x: Float, y: Float, env: Env) {
         if (env.uptime() >= panelUntil) { panelUntil = env.uptime() + 3500; return }
-        when (buttons.indices.firstOrNull { button(it).hit(x, y) }) {
+        when (buttons.indices.firstOrNull { button(it).hit(x - left, y) }) {
             0 -> change(env, "led.efekt", 1, Led.EFFECTS.size)
             1 -> change(env, "led.renk", 1, Led.COLORS.size)
             2 -> change(env, "led.stil", 1, Led.STYLES.size)
@@ -140,15 +162,15 @@ class LedStudio : Page("led", "LED Yazı Stüdyosu", "LED") {
         for ((n, word) in words.withIndex()) {
             val parts = graphemes(word)
             val length = parts.sumOf { width(p, it, size, dots).toDouble() }.toFloat()
-            if (lines.isEmpty() || used + space + length > W - 30) { lines.add(ArrayList()); used = length }
+            if (lines.isEmpty() || used + space + length > areaW - 30) { lines.add(ArrayList()); used = length }
             else { lines.last().add(" " to n); used += space + length }
             parts.forEach { lines.last().add(it to n) }
         }
         val out = ArrayList<Glyph>()
         val lineHeight = size * 1.18f
-        var y = H / 2 - (lines.size - 1) * lineHeight / 2
+        var y = vh / 2 - (lines.size - 1) * lineHeight / 2
         for (line in lines) {
-            var x = if (oneLine) 0f else (W - line.sumOf { width(p, it.first, size, dots).toDouble() }.toFloat()) / 2
+            var x = if (oneLine) 0f else left + (areaW - line.sumOf { width(p, it.first, size, dots).toDouble() }.toFloat()) / 2
             for ((s, word) in line) {
                 val w = width(p, s, size, dots)
                 out.add(Glyph(s, out.size, x + w / 2, y, w, word))
@@ -161,12 +183,13 @@ class LedStudio : Page("led", "LED Yazı Stüdyosu", "LED") {
 
     /** Satırlara bölünmüş yazının ekrana sığdığı en büyük boyut. */
     private fun fitting(p: Painter, text: String, dots: Boolean): List<Glyph> {
-        var size = 190f
+        var size = 190f * maxOf(1f, textScale)
         while (true) {
             val g = layout(p, text, size, dots, false)
-            val fits = g.all { it.x - it.w / 2 >= 0 && it.x + it.w / 2 <= W } &&
-                g.all { it.y - size / 2 >= 0 && it.y + size / 2 <= H - 40 }
-            if (fits || size <= 40) return g
+            val fits = g.all { it.x - it.w / 2 >= left && it.x + it.w / 2 <= left + areaW } &&
+                g.all { it.y - size / 2 >= 0 && it.y + size / 2 <= vh - 40 }
+            // Boyut ayarı %100'ün altındaysa sığan boyut küçültülür.
+            if (fits || size <= 40) return if (textScale < 1f) layout(p, text, size * textScale, dots, false) else g
             size -= 10
         }
     }
@@ -181,15 +204,32 @@ class LedStudio : Page("led", "LED Yazı Stüdyosu", "LED") {
     }
 
     override fun draw(p: Painter, env: Env) {
-        val effect = effect(env)
-        val colorMode = env.getInt("led.renk", 9).mod(Led.COLORS.size)
+        render(p, env, vw, vh, inset)
+        if (env.uptime() < panelUntil) {
+            val effect = env.getInt("led.efekt", 0).mod(Led.EFFECTS.size)
+            p.rect(left, 0f, areaW, 60f, Col.alpha(Col.BG, 0.8f))
+            p.text("${Led.EFFECTS[effect]} · hız ${env.getInt("led.hiz", 2).mod(5) + 1}", left + areaW / 2, 30f, 28f, Col.WHITE)
+            for ((i, label) in buttons.withIndex()) {
+                val b = button(i)
+                Button(left + b.x, b.y, b.w, b.h).draw(p, label, Col.alpha(0xFF3A3A3C.toInt(), 0.92f), size = 26f)
+            }
+        }
+    }
+
+    /** Yazıyı verilen alana efektleriyle çizer; ışık efektleri sayfası da kullanır. */
+    fun render(p: Painter, env: Env, width: Float, height: Float, margin: Float) {
+        vw = width; vh = height; left = margin; areaW = width - margin
+        textScale = env.getInt("led.boyut", 100).coerceIn(30, 200) / 100f
+        p.font(env.getInt("led.font", 0))
+        val effect = pick(env, "led.efekt", Led.EFFECTS.size)
+        val colorMode = pick(env, "led.renk", Led.COLORS.size, 9)
         val dots = env.getInt("led.stil", 1) == 1
         val speed = 0.4f + env.getInt("led.hiz", 2).mod(5) * 0.35f
         val raw = (env.uptime() - start) / 1000f
         val t = raw * speed
         val text = message(env)
         val horizontal = effect == 0 || effect == 1
-        var size = if (horizontal) 250f else 0f
+        var size = if (horizontal) 250f * textScale else 0f
         val glyphs = if (horizontal) layout(p, text, size, dots, true) else fitting(p, text, dots)
         if (!horizontal) size = glyphSize(p, glyphs, dots)
         val total = glyphs.sumOf { it.w.toDouble() }.toFloat()
@@ -207,10 +247,10 @@ class LedStudio : Page("led", "LED Yazı Stüdyosu", "LED") {
             var angle = 0f
             var color = Led.color(colorMode, i, n, raw)
             when (effect) {
-                0 -> x += W - (t * 260) % (W + total)
-                1 -> x += -total + (t * 260) % (W + total)
-                2 -> y += H - (t * 180) % (H + bottom)
-                3 -> y += -bottom + (t * 180) % (H + bottom)
+                0 -> x += vw - (t * 260) % (vw + total)
+                1 -> x += -total + (t * 260) % (vw + total)
+                2 -> y += vh - (t * 180) % (vh + bottom)
+                3 -> y += -bottom + (t * 180) % (vh + bottom)
                 // Saniyede en fazla 3 kez yanıp söner (ışığa duyarlılık için güvenli sınır).
                 5 -> alpha = if ((raw * minOf(3f, speed * 1.6f)) % 1f < 0.55f) 1f else 0f
                 6 -> alpha = 0.12f + 0.88f * (0.5f - 0.5f * kotlin.math.cos(t * 2.2f))
@@ -235,7 +275,7 @@ class LedStudio : Page("led", "LED Yazı Stüdyosu", "LED") {
                 18 -> {
                     val k = 0.5f + 0.5f * kotlin.math.cos(t * 1.8f)
                     val apart = k * k * k
-                    x += (noise(i, 1) - 0.5f) * W * apart; y += (noise(i, 2) - 0.5f) * H * apart; angle = (noise(i, 3) - 0.5f) * 540 * apart
+                    x += (noise(i, 1) - 0.5f) * vw * apart; y += (noise(i, 2) - 0.5f) * vh * apart; angle = (noise(i, 3) - 0.5f) * 540 * apart
                 }
                 19 -> angle = sin(t * 3 + i * 0.25f) * 28
                 21 -> alpha = if (g.word == (t * 1.6f).toInt() % words) 1f else 0f
@@ -244,9 +284,9 @@ class LedStudio : Page("led", "LED Yazı Stüdyosu", "LED") {
             if (effect == 15 && alpha > 0) {
                 p.save(); p.scale(1.12f, 1.12f, x, y); glyph(p, g.s, x, y, size, Col.alpha(color, 0.22f), dots); p.restore()
             }
-            if (alpha <= 0f || x < -g.w || x > W + g.w) continue
+            if (alpha <= 0f || x < -g.w - size || x > vw + g.w + size) continue
             p.save()
-            if (scale != 1f) p.scale(scale, scale, W / 2, H / 2)
+            if (scale != 1f) p.scale(scale, scale, vw / 2, vh / 2)
             if (scaleX != 1f) p.scale(scaleX, 1f, x, y)
             if (angle != 0f) p.rotate(angle, x, y)
             glyph(p, g.s, x, y, size, Col.alpha(color, alpha), dots)
@@ -255,18 +295,14 @@ class LedStudio : Page("led", "LED Yazı Stüdyosu", "LED") {
         if (effect == 20) {
             val frame = (raw * 8).toInt()
             for (k in 0 until 30) {
-                val x = noise(frame + k / 3, k) * W
-                val y = noise(k, frame + k / 3) * H
+                val x = noise(frame + k / 3, k) * vw
+                val y = noise(k, frame + k / 3) * vh
                 val r = 3 + noise(k, 9) * 9
                 p.line(x - r, y, x + r, y, Col.WHITE, 3f)
                 p.line(x, y - r, x, y + r, Col.WHITE, 3f)
             }
         }
-        if (env.uptime() < panelUntil) {
-            p.rect(0f, 0f, W, 60f, Col.alpha(Col.BG, 0.8f))
-            p.text("${Led.EFFECTS[effect]} · ${Led.COLORS[colorMode]} · hız ${env.getInt("led.hiz", 2).mod(5) + 1}", W / 2, 30f, 28f, Col.WHITE)
-            for ((i, label) in buttons.withIndex()) button(i).draw(p, label, Col.alpha(0xFF3A3A3C.toInt(), 0.92f), size = 26f)
-        }
+        p.font(0)
     }
 
     private fun glyphSize(p: Painter, glyphs: List<Glyph>, dots: Boolean): Float {
@@ -279,39 +315,45 @@ class LedStudio : Page("led", "LED Yazı Stüdyosu", "LED") {
 
 /** 24×18 sanal LED panel üzerinde ışık efektleri. */
 class LedLights : Page("isiklar", "LED Işık Efektleri", "LED") {
+    override val full get() = true
     override val fps get() = 30
     override val usesSwipe get() = true
-    override val immersive get() = true
     private var nameUntil = 0L
     private var changedAt = 0L
 
-    private fun pattern(env: Env) = env.getInt("isik.desen", 0).mod(NAMES.size)
+    private fun pattern(env: Env) = pick(env, "isik.desen", NAMES.size)
+    private val studio = LedStudio()
     private fun change(env: Env, d: Int) {
-        env.putInt("isik.desen", (pattern(env) + d).mod(NAMES.size))
+        choose(env, "isik.desen", (pattern(env) + d).mod(NAMES.size))
         nameUntil = env.uptime() + 1800; changedAt = env.uptime()
     }
     override fun enter(env: Env) { nameUntil = env.uptime() + 1800; changedAt = env.uptime() }
     override fun tap(x: Float, y: Float, env: Env) = change(env, 1)
     override fun swipe(dir: Dir, env: Env) = change(env, if (dir == Dir.LEFT || dir == Dir.UP) 1 else -1)
     override fun longPress(x: Float, y: Float, env: Env) {
-        env.put("isik.oto", if (env.get("isik.oto", "0") == "1") "0" else "1")
+        env.putInt("isik.desen.mod", if (env.getInt("isik.desen.mod", 0) == 0) 1 else 0)
         nameUntil = env.uptime() + 1800
     }
 
     override fun draw(p: Painter, env: Env) {
-        if (env.get("isik.oto", "0") == "1" && env.uptime() - changedAt > 8000) {
-            env.putInt("isik.desen", (pattern(env) + 1) % NAMES.size); changedAt = env.uptime()
-        }
         val kind = pattern(env)
         val t = env.uptime() / 1000f
-        for (row in 0 until ROWS) for (col in 0 until COLS) {
-            val c = cell(kind, col, row, t)
+        val cols = (vw / 26.6f).toInt()
+        val rows = (vh / 26.6f).toInt()
+        for (row in 0 until rows) for (col in 0 until cols) {
+            // Desenler 24×18 için tasarlandı; büyük panelde orantılanır.
+            val c = cell(kind, col * COLS / cols, row * ROWS / rows, t)
             p.circle(13.5f + col * 26.6f, 13.5f + row * 26.6f, 11f, if (c == 0) 0xFF111114.toInt() else c)
         }
+        if (env.get("isik.yazi", "0") == "1") {
+            p.rect(0f, 0f, vw, vh, Col.alpha(Col.BG, 0.6f))
+            studio.render(p, env, vw, vh, inset)
+        }
         if (env.uptime() < nameUntil) {
-            p.rect(100f, 200f, 440f, 80f, Col.alpha(Col.BG, 0.85f), 30f)
-            val auto = if (env.get("isik.oto", "0") == "1") " · oto" else ""
-            p.text(NAMES[kind] + auto, W / 2, 240f, 34f, Col.WHITE, bold = true)
+            val cx = inset + (vw - inset) / 2
+            p.rect(cx - 220, vh / 2 - 40, 440f, 80f, Col.alpha(Col.BG, 0.85f), 30f)
+            val auto = if (env.getInt("isik.desen.mod", 0) != 0) " · oto" else ""
+            p.text(NAMES[kind] + auto, cx, vh / 2, 34f, Col.WHITE, bold = true)
         }
     }
 
@@ -376,14 +418,14 @@ class LedLights : Page("isiklar", "LED Işık Efektleri", "LED") {
 }
 
 class EmojiShow : Page("emoji", "Emoji Gösterisi", "LED") {
+    override val full get() = true
     override val fps get() = 30
     override val usesSwipe get() = true
-    override val immersive get() = true
     private var infoUntil = 0L
     private var changedAt = 0L
 
     private fun group(env: Env) = env.getInt("emoji.grup", 0).mod(GROUPS.size)
-    private fun anim(env: Env) = env.getInt("emoji.anim", 0).mod(ANIMS.size)
+    private fun anim(env: Env) = pick(env, "emoji.anim", ANIMS.size)
     private fun current(env: Env) = GROUPS[group(env)].second.let { it[env.getInt("emoji.no", 0).mod(it.size)] }
     private fun info(env: Env) { infoUntil = env.uptime() + 1500; changedAt = env.uptime() }
     override fun enter(env: Env) = info(env)
@@ -393,8 +435,8 @@ class EmojiShow : Page("emoji", "Emoji Gösterisi", "LED") {
     }
     override fun swipe(dir: Dir, env: Env) {
         when (dir) {
-            Dir.LEFT -> env.putInt("emoji.anim", (anim(env) + 1) % ANIMS.size)
-            Dir.RIGHT -> env.putInt("emoji.anim", (anim(env) - 1).mod(ANIMS.size))
+            Dir.LEFT -> choose(env, "emoji.anim", (anim(env) + 1) % ANIMS.size)
+            Dir.RIGHT -> choose(env, "emoji.anim", (anim(env) - 1).mod(ANIMS.size))
             Dir.UP -> { env.putInt("emoji.grup", (group(env) + 1) % GROUPS.size); env.putInt("emoji.no", 0) }
             Dir.DOWN -> { env.putInt("emoji.grup", (group(env) - 1).mod(GROUPS.size)); env.putInt("emoji.no", 0) }
         }
@@ -411,8 +453,8 @@ class EmojiShow : Page("emoji", "Emoji Gösterisi", "LED") {
         }
         val e = current(env)
         val t = env.uptime() / 1000f
-        val cx = W / 2
-        val cy = H / 2
+        val cx = inset + (vw - inset) / 2
+        val cy = vh / 2
         fun big(x: Float = cx, y: Float = cy, size: Float = 300f) = p.text(e, x, y, size, Col.WHITE)
         when (anim(env)) {
             0 -> big(size = 270f + 60 * sin(t * 2))
@@ -420,7 +462,7 @@ class EmojiShow : Page("emoji", "Emoji Gösterisi", "LED") {
             2 -> { p.save(); p.rotate(t * 140 % 360, cx, cy); big(); p.restore() }
             3 -> { p.save(); p.rotate(sin(t * 8) * 22, cx, cy + 120); big(); p.restore() }
             4 -> { val k = (t * 1.2f) % 1f; big(size = 270f + if (k < 0.3f) 90 * sin(k / 0.3f * PI.toFloat()) else 0f) }
-            5 -> for (i in 0 until 22) p.text(e, noise(i) * W, (t * (90 + noise(i, 1) * 160) + noise(i, 2) * 600) % 600 - 60, 40 + noise(i, 3) * 60, Col.WHITE)
+            5 -> for (i in 0 until 22) p.text(e, noise(i) * vw, (t * (90 + noise(i, 1) * 160) + noise(i, 2) * 600) % 600 - 60, 40 + noise(i, 3) * 60, Col.WHITE)
             6 -> for (i in 0 until 26) {
                 val k = (t * 0.6f + noise(i)) % 1f
                 val a = noise(i, 1) * 2 * PI.toFloat()
@@ -463,7 +505,6 @@ class EmojiShow : Page("emoji", "Emoji Gösterisi", "LED") {
 class PixelArt : Page("piksel", "Piksel Animasyonlar", "LED") {
     override val fps get() = 8
     override val usesSwipe get() = true
-    override val immersive get() = true
     private fun index(env: Env) = env.getInt("piksel.no", 0).mod(ART.size)
     private fun change(env: Env, d: Int) = env.putInt("piksel.no", (index(env) + d).mod(ART.size))
     override fun tap(x: Float, y: Float, env: Env) = change(env, 1)

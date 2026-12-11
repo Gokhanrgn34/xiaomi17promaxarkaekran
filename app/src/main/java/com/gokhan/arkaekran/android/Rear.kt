@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Display
 import android.widget.Toast
 import rikka.shizuku.Shizuku
@@ -19,6 +20,13 @@ object Rear {
     private const val XIAOMI = "com.xiaomi.subscreencenter"
     private val shell = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
+
+    /** Arka ekran "kapalı": siyah çizilir, ekranın sönmesine izin verilir. Dokununca açılır. */
+    @Volatile var sleeping = false
+    /** En son uyandırılma anı; boşta kalma süresi buradan da sayılır. */
+    @Volatile var wokeAt = 0L
+    /** Arka ekrana taşınan başka uygulamanın görevi. */
+    @Volatile var lentTask: String? = null
 
     fun ready(): Boolean = runCatching {
         Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
@@ -61,21 +69,36 @@ object Rear {
         }.getOrNull()
     }
 
-    private fun toast(context: Context, text: String) =
+    fun toast(context: Context, text: String) {
         main.post { Toast.makeText(context.applicationContext, text, Toast.LENGTH_LONG).show() }
+    }
+
+    /** Shizuku komutunu arka planda çalıştırır; başarısızsa kullanıcıya söyler. */
+    fun command(context: Context, vararg command: String) {
+        val app = context.applicationContext
+        shell.execute {
+            if (!ready()) toast(app, "Bunun için Shizuku gerekli")
+            else if (exec(*command) == null) toast(app, "Telefon bu komuta izin vermedi")
+        }
+    }
 
     /** Pencereyi arka ekrana açar. [quiet] ise hata mesajı göstermez (otomatik geri getirme). */
     fun show(context: Context, quiet: Boolean = false) {
         val app = context.applicationContext
         val id = displayId(app)
         val component = "${app.packageName}/${RearActivity::class.java.name}"
+        // Otomatik geri getirme, kapatılmış ekranı uyandırmaz.
+        if (!quiet) {
+            sleeping = false
+            wokeAt = SystemClock.elapsedRealtime()
+        }
         shell.execute {
             if (!ready()) {
                 if (!quiet) toast(app, "Shizuku çalışmıyor veya izin verilmemiş")
                 return@execute
             }
             var ok = exec("am", "start", "--display", id.toString(), "-n", component) != null
-            if (!ok) ok = startAndMove(component, id)
+            if (!ok) ok = startAndMove(component, RearActivity::class.java.simpleName, id) != null
             if (ok) {
                 // Xiaomi'nin arka ekran uygulaması bir kez yeniden başlatılır; böylece başlatıcısı
                 // ekran karardığında penceremizin üstüne geri gelmez.
@@ -87,25 +110,133 @@ object Rear {
         }
     }
 
-    /** Doğrudan açılamazsa: ön ekranda açıp görevi arkaya taşır. */
-    private fun startAndMove(component: String, id: Int): Boolean {
-        exec("am", "start", "-n", component) ?: return false
-        Thread.sleep(500)
-        val list = exec("am", "stack", "list") ?: return false
-        val name = component.substringAfterLast('.')
-        val line = list.lineSequence().firstOrNull { it.contains("taskId=") && it.contains(name) } ?: return false
-        val task = Regex("taskId=(\\d+)").find(line)?.groupValues?.get(1) ?: return false
-        return exec("am", "display", "move-stack", task, id.toString()) != null
+    private class Task(val id: String, val component: String, val display: Int, val visible: Boolean)
+
+    private fun tasks(): List<Task> {
+        val list = exec("am", "stack", "list") ?: return emptyList()
+        var display = 0
+        val out = ArrayList<Task>()
+        for (line in list.lineSequence()) {
+            Regex("displayId=(\\d+)").find(line)?.let { if (line.startsWith("RootTask") || line.startsWith("Stack")) display = it.groupValues[1].toInt() }
+            val task = Regex("taskId=(\\d+): (\\S+)").find(line) ?: continue
+            out.add(Task(task.groupValues[1], task.groupValues[2], display, "visible=true" in line))
+        }
+        return out
     }
+
+    /** Ön ekranda açıp görevi arkaya taşır; görev numarasını döndürür. */
+    private fun startAndMove(component: String, match: String, id: Int): String? {
+        exec("am", "start", "-n", component) ?: return null
+        Thread.sleep(700)
+        val task = tasks().firstOrNull { match in it.component } ?: return null
+        return if (exec("am", "display", "move-stack", task.id, id.toString()) != null) task.id else null
+    }
+
+    private fun lend(context: Context, task: String) {
+        lentTask = task
+        sleeping = false
+        val id = displayId(context)
+        val dpi = (context.applicationContext as App).env.get("dpi", "0")
+        if (dpi != "0") {
+            val before = exec("wm", "density", "-d", id.toString())
+            val old = before?.let { Regex("Override density: (\\d+)").find(it)?.groupValues?.get(1) }
+            (context.applicationContext as App).env.put("dpi.eski", old ?: "")
+            exec("wm", "density", dpi, "-d", id.toString())
+        }
+        exec("input", "-d", id.toString(), "keyevent", "KEYCODE_WAKEUP")
+        exec("appops", "set", context.packageName, "SYSTEM_ALERT_WINDOW", "allow")
+        main.postDelayed({ RearControls.show(context.applicationContext) }, 400)
+    }
+
+    private fun restoreDensity(context: Context) {
+        val env = (context.applicationContext as App).env
+        if (env.get("dpi", "0") == "0") return
+        val old = env.get("dpi.eski", "")
+        val id = displayId(context).toString()
+        if (old.isEmpty()) exec("wm", "density", "reset", "-d", id) else exec("wm", "density", old, "-d", id)
+    }
+
+    /** Seçilen uygulamayı arka ekranda açar. */
+    fun openApp(context: Context, pkg: String) {
+        val app = context.applicationContext
+        val component = app.packageManager.getLaunchIntentForPackage(pkg)?.component
+        shell.execute {
+            if (!ready() || component == null) {
+                toast(app, "Uygulama açılamadı (Shizuku gerekli)")
+                return@execute
+            }
+            val id = displayId(app)
+            // Uygulama zaten çalışıyorsa görevi doğrudan taşınır.
+            val running = tasks().firstOrNull { it.component.startsWith("$pkg/") }
+            val task = if (running != null && exec("am", "display", "move-stack", running.id, id.toString()) != null) running.id
+            else startAndMove(component.flattenToString(), "$pkg/", id)
+            if (task == null) toast(app, "Uygulama arka ekrana taşınamadı") else lend(app, task)
+        }
+    }
+
+    /** Ön ekrandaki uygulamayı arkaya yansıtır; zaten yansıtılmışsa geri getirir. */
+    fun mirror(context: Context) {
+        val app = context.applicationContext
+        if (lentTask != null) {
+            bringBack(app, reopen = true)
+            return
+        }
+        shell.execute {
+            if (!ready()) {
+                toast(app, "Yansıtma için Shizuku gerekli")
+                return@execute
+            }
+            exec("cmd", "statusbar", "collapse")
+            Thread.sleep(500)
+            val top = tasks().firstOrNull {
+                it.display == 0 && it.visible && !it.component.startsWith(app.packageName) &&
+                    "launcher" !in it.component.lowercase() && !it.component.startsWith("com.miui.home")
+            }
+            if (top == null || exec("am", "display", "move-stack", top.id, displayId(app).toString()) == null) {
+                toast(app, "Yansıtılacak uygulama bulunamadı")
+            } else {
+                lend(app, top.id)
+            }
+        }
+    }
+
+    /** Yansıtılan uygulamayı ön ekrana alır ve paneli geri getirir. */
+    fun bringBack(context: Context, reopen: Boolean) {
+        val app = context.applicationContext
+        val task = lentTask ?: return
+        lentTask = null
+        main.post { RearControls.hide() }
+        shell.execute {
+            exec("am", "display", "move-stack", task, "0")
+            restoreDensity(app)
+        }
+        if (reopen && KeeperService.running) show(app, quiet = true)
+    }
+
+    fun back(context: Context) = command(context, "input", "-d", displayId(context).toString(), "keyevent", "KEYCODE_BACK")
 
     fun wake(context: Context) {
         val id = displayId(context)
         shell.execute { exec("input", "-d", id.toString(), "keyevent", "KEYCODE_WAKEUP") }
     }
 
+    /** "Kapalı" durumdan çıkar ve ekranı yakar. */
+    fun wakeUp(context: Context) {
+        sleeping = false
+        wokeAt = SystemClock.elapsedRealtime()
+        wake(context)
+        RearActivity.current?.get()?.refresh()
+    }
+
+    fun sleep() {
+        sleeping = true
+        RearActivity.current?.get()?.refresh()
+    }
+
     /** Penceremizi kapatır ve Xiaomi'nin arka ekranını geri getirir. */
     fun hide(context: Context) {
         val id = displayId(context)
+        bringBack(context, reopen = false)
         RearActivity.current?.get()?.finishAndRemoveTask()
         shell.execute {
             listOf("$XIAOMI/.SubScreenLauncher", "$XIAOMI/.subscreenlauncher.SubScreenLauncherActivity")

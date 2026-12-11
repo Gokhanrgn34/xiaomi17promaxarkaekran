@@ -191,16 +191,17 @@ class Pet : Page("evcil", "Sanal Evcil", "Eğlence") {
 
 /** Dokunulabilir animasyonlu duvar kâğıtları. */
 class Matrix : Page("matrix", "Matrix Yağmuru", "Ekran") {
+    override val full get() = true
     override val fps get() = 24
     private val chars = "ABCDEFGHJKLMNPRSTUVYZ0123456789"
     override fun draw(p: Painter, env: Env) {
         val t = env.uptime()
-        for (col in 0 until 20) {
+        for (col in 0 until (vw / 32).toInt()) {
             val speed = 70 + (col * 37) % 60
             val head = ((t / speed + col * 13) % 28).toInt()
             for (k in 0 until 10) {
                 val row = head - k
-                if (row !in 0..14) continue
+                if (row !in 0..(vh / 32).toInt()) continue
                 val ch = chars[((col * 31 + row * 17 + t / 400) % chars.length).toInt()]
                 p.text(ch.toString(), 16f + col * 32f, 16f + row * 32f, 30f,
                     if (k == 0) -1 else Col.alpha(Col.GREEN, 1f - k / 10f), bold = true)
@@ -210,20 +211,22 @@ class Matrix : Page("matrix", "Matrix Yağmuru", "Ekran") {
 }
 
 class Starfield : Page("yildiz", "Yıldız Yolculuğu", "Ekran") {
+    override val full get() = true
     override val fps get() = 30
     private val stars = Array(140) { floatArrayOf(Random.nextFloat() * 2 - 1, Random.nextFloat() * 2 - 1, Random.nextFloat()) }
     override fun draw(p: Painter, env: Env) {
         for (s in stars) {
             s[2] -= 0.012f
             if (s[2] <= 0.05f) { s[0] = Random.nextFloat() * 2 - 1; s[1] = Random.nextFloat() * 2 - 1; s[2] = 1f }
-            val x = W / 2 + s[0] / s[2] * 200
-            val y = H / 2 + s[1] / s[2] * 160
-            if (x in 0f..W && y in 0f..H) p.circle(x, y, 1f + (1 - s[2]) * 4, Col.alpha(-1, 1.1f - s[2]))
+            val x = vw / 2 + s[0] / s[2] * 200
+            val y = vh / 2 + s[1] / s[2] * 160
+            if (x in 0f..vw && y in 0f..vh) p.circle(x, y, 1f + (1 - s[2]) * 4, Col.alpha(-1, 1.1f - s[2]))
         }
     }
 }
 
 class Fireworks : Page("havai", "Havai Fişek", "Ekran") {
+    override val full get() = true
     override val fps get() = 30
     private class Burst(val x: Float, val y: Float, val born: Long, val color: Int)
     private val bursts = ArrayList<Burst>()
@@ -246,21 +249,22 @@ class Fireworks : Page("havai", "Havai Fişek", "Ekran") {
 }
 
 class Aquarium : Page("akvaryum", "Akvaryum", "Ekran") {
+    override val full get() = true
     override val fps get() = 30
     private var foodX = 0f
     private var foodY = -1f
     override fun draw(p: Painter, env: Env) {
         val t = env.uptime() / 1000.0
-        p.rect(0f, 0f, W, H, 0xFF03294A.toInt(), 40f)
+        p.rect(0f, 0f, vw, vh, 0xFF03294A.toInt(), 40f)
         for (i in 0 until 12) {
-            val y = H - ((t * (25 + i * 3) + i * 57) % H).toFloat()
-            p.circle(30f + i * 53f, y, 4f + i % 4, Col.alpha(-1, 0.35f), 2f)
+            val y = vh - ((t * (25 + i * 3) + i * 57) % vh).toFloat()
+            p.circle(30f + i * (vw / 12), y, 4f + i % 4, Col.alpha(-1, 0.35f), 2f)
         }
         for (i in 0 until 6) {
             val dir = if (i % 2 == 0) 1 else -1
-            val raw = ((t * (35 + i * 11) + i * 173) % (W + 200)).toFloat() - 100
-            val x = if (dir == 1) raw else W - raw
-            var y = 60f + i * 65f + sin(t * 1.5 + i).toFloat() * 20
+            val raw = ((t * (35 + i * 11) + i * 173) % (vw + 200)).toFloat() - 100
+            val x = if (dir == 1) raw else vw - raw
+            var y = 60f + i * (vh - 90) / 6 + sin(t * 1.5 + i).toFloat() * 20
             if (foodY >= 0 && Math.abs(x - foodX) < 150) y += (foodY - y) * (1 - Math.abs(x - foodX) / 150)
             val c = Col.ACCENTS[i % 7]
             val s = 0.8f + (i % 3) * 0.25f
@@ -269,22 +273,23 @@ class Aquarium : Page("akvaryum", "Akvaryum", "Ekran") {
             p.poly(floatArrayOf(x - dir * 18 * s, y, x - dir * 55 * s, y - 24 * s, x - dir * 55 * s, y + 24 * s), c)
             p.circle(x + dir * 24 * s, y - 5 * s, 4f * s, Col.BG)
         }
-        if (foodY >= 0) { p.circle(foodX, foodY, 7f, Col.ORANGE); foodY += 1.2f; if (foodY > H) foodY = -1f }
+        if (foodY >= 0) { p.circle(foodX, foodY, 7f, Col.ORANGE); foodY += 1.2f; if (foodY > vh) foodY = -1f }
     }
     override fun tap(x: Float, y: Float, env: Env) { foodX = x; foodY = y }
 }
 
 class Waves : Page("dalga", "Renk Dalgaları", "Ekran") {
+    override val full get() = true
     override val fps get() = 30
     override fun draw(p: Painter, env: Env) {
         val t = env.uptime() / 700.0
         for (layer in 0 until 5) {
             val pts = FloatArray(2 * 33 + 4)
             for (i in 0..32) {
-                pts[i * 2] = i * 20f
+                pts[i * 2] = i * vw / 32
                 pts[i * 2 + 1] = (130 + layer * 65 + sin(i / 5.0 + t + layer) * 38 + sin(i / 2.7 - t * 0.6) * 12).toFloat()
             }
-            pts[66] = W; pts[67] = H; pts[68] = 0f; pts[69] = H
+            pts[66] = vw; pts[67] = vh; pts[68] = 0f; pts[69] = vh
             p.poly(pts, Col.alpha(Col.ACCENTS[(layer + 1) % 7], 0.55f))
         }
     }
@@ -309,13 +314,14 @@ class Breathing : Page("nefes", "Nefes Egzersizi", "Ekran") {
 }
 
 class Marquee : Page("tabela", "Kayan Yazı", "Ekran") {
+    override val full get() = true
     override val fps get() = 60
     private var color = 0
     override fun draw(p: Painter, env: Env) {
         val s = env.get("tabela.yazi", "Merhaba! 👋").ifBlank { "Merhaba!" }
         val w = p.textWidth(s, 220f, true)
-        val x = W - ((env.uptime() * 0.28) % (W + w)).toFloat()
-        p.text(s, x, H / 2, 220f, Col.ACCENTS[color], Align.LEFT, bold = true)
+        val x = vw - ((env.uptime() * 0.28) % (vw + w)).toFloat()
+        p.text(s, x, vh / 2, 220f, Col.ACCENTS[color], Align.LEFT, bold = true)
     }
     override fun tap(x: Float, y: Float, env: Env) { color = (color + 1) % Col.ACCENTS.size }
 }
@@ -331,16 +337,3 @@ class NameCard : Page("kart", "İsim Kartı", "Ekran") {
     }
 }
 
-class PhotoPage : Page("foto", "Fotoğraf Çerçevesi", "Ekran") {
-    private var showClock = true
-    override fun draw(p: Painter, env: Env) {
-        if (!p.photo(0f, 0f, W, H)) {
-            p.text("Fotoğraf seçilmedi", W / 2, 210f, 40f, Col.WHITE)
-            p.text("Telefondaki uygulamadan seç", W / 2, 275f, 28f, Col.GRAY)
-        } else if (showClock) {
-            p.rect(W - 230, H - 110, 215f, 95f, Col.alpha(Col.BG, 0.55f), 28f)
-            p.text(hm(cal(env)), W - 122, H - 62, 68f, Col.WHITE, bold = true)
-        }
-    }
-    override fun tap(x: Float, y: Float, env: Env) { showClock = !showClock }
-}

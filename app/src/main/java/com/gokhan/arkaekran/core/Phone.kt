@@ -38,34 +38,6 @@ class SystemPage : Page("sistem", "Sistem Bilgisi", "Telefon") {
     }
 }
 
-class NotificationsPage : Page("bildirim", "Bildirimler", "Telefon") {
-    private var first = 0
-    override val usesSwipe get() = true
-    override fun enter(env: Env) { first = 0 }
-    override fun draw(p: Painter, env: Env) {
-        val list = env.notifications()
-        if (list == null) {
-            p.text("Bildirim erişimi kapalı", W / 2, 200f, 36f, Col.WHITE)
-            p.text("Telefondaki uygulamadan izin ver", W / 2, 260f, 28f, Col.GRAY)
-            return
-        }
-        if (list.isEmpty()) { p.text("Bildirim yok", W / 2, H / 2, 40f, Col.GRAY); return }
-        first = first.coerceIn(0, maxOf(0, list.size - 3))
-        for ((i, n) in list.drop(first).take(3).withIndex()) {
-            val y = 8f + i * 156f
-            p.rect(10f, y, W - 20, 146f, Col.DARK, 28f)
-            p.text(fit(p, n.app, 24f, 420f), 34f, y + 28, 24f, env.accent, Align.LEFT, bold = true)
-            p.text(hm(java.util.Calendar.getInstance().apply { timeInMillis = n.time }), W - 34, y + 28, 24f, Col.GRAY, Align.RIGHT)
-            p.text(fit(p, n.title, 32f, W - 70, true), 34f, y + 70, 32f, Col.WHITE, Align.LEFT, bold = true)
-            p.text(wrap(p, n.text, 28f, W - 70, 1).firstOrNull() ?: "", 34f, y + 114, 28f, Col.GRAY, Align.LEFT)
-        }
-    }
-    override fun swipe(dir: Dir, env: Env) {
-        if (dir == Dir.UP) first += 3 else if (dir == Dir.DOWN) first -= 3
-        first = maxOf(0, first)
-    }
-}
-
 class MediaPage : Page("muzik", "Müzik Kontrol", "Telefon") {
     override val fps get() = 8
     private val prev = Button(50f, 270f, 150f, 110f)

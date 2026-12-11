@@ -12,7 +12,7 @@ android {
         minSdk = 33
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.0.$versionCode"
+        versionName = "2.0.$versionCode"
     }
 
     compileOptions {
@@ -27,4 +27,6 @@ android {
 dependencies {
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Karekod üretimi; telefonda çalışır.
+    implementation("com.google.zxing:core:3.5.3")
 }

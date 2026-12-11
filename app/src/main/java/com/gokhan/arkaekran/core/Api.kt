@@ -16,18 +16,43 @@ interface Painter {
     fun translate(dx: Float, dy: Float)
     fun scale(sx: Float, sy: Float, px: Float, py: Float)
     fun rotate(degrees: Float, px: Float, py: Float)
-    /** Kullanıcının seçtiği fotoğrafı alanı dolduracak şekilde çizer; yoksa false. */
-    fun photo(x: Float, y: Float, w: Float, h: Float): Boolean = false
+    fun clip(x: Float, y: Float, w: Float, h: Float)
+    /** [restore] çağrılana kadar çizilenler [alpha] saydamlığında olur. */
+    fun fade(alpha: Float)
+    /** Sonraki yazıların biçimi ([FONTS] sırası); 0 varsayılan. */
+    fun font(style: Int) {}
+    /** Uygulama simgesi ("app:paket") veya arayan fotoğrafı ("call", "nav"). */
+    fun icon(key: String, x: Float, y: Float, size: Float): Boolean = false
+    /** Resim veya GIF ("u:3" kullanıcı medyası, "g:3" galeri). [crop] alanı doldurur. */
+    fun media(key: String, x: Float, y: Float, w: Float, h: Float, crop: Boolean = true): Boolean = false
+    /** Videoyu verilen alanda oynatır (platform ayrı katmanda gösterir). */
+    fun video(key: String, x: Float, y: Float, w: Float, h: Float): Boolean = false
 }
+
+val FONTS = listOf("Düz", "Serifli", "Eş aralıklı", "Dar", "İnce", "El yazısı", "Siyah (kalın)", "Eğik")
 
 enum class Align { LEFT, CENTER, RIGHT }
 enum class Dir { LEFT, RIGHT, UP, DOWN }
 
 /** Sayfanın açıkken ihtiyaç duyduğu donanım. */
-enum class Need { TILT, COMPASS, STEPS, SPEED, LIGHT }
+enum class Need { TILT, COMPASS, STEPS, SPEED, LIGHT, AUDIO }
 
-data class Battery(val level: Int, val charging: Boolean, val tempC: Float, val volt: Float)
-data class Note(val app: String, val title: String, val text: String, val time: Long)
+data class Battery(
+    val level: Int, val charging: Boolean, val tempC: Float, val volt: Float,
+    /** Anlık şarj gücü (W) ve dolmaya kalan dakika; bilinmiyorsa null. */
+    val watts: Float? = null, val minutesToFull: Int? = null,
+)
+data class Note(
+    val app: String, val title: String, val text: String, val time: Long,
+    val key: String = "", val pkg: String = "", val canReply: Boolean = false,
+)
+data class Call(val key: String, val name: String, val app: String, val ringing: Boolean)
+data class Weather(
+    val city: String, val temp: Float, val feels: Float, val code: Int, val day: Boolean,
+    val humidity: Int, val wind: Float, val daily: List<Triple<Int, Float, Float>>,
+)
+data class AppInfo(val pkg: String, val label: String)
+data class Usage(val todayMin: Int, val totalMin: Int, val sessions: Int, val batteryUsed: Int, val days: List<Int>)
 data class Media(val title: String, val artist: String, val playing: Boolean)
 data class SystemStats(val ramUsed: Long, val ramTotal: Long, val diskUsed: Long, val diskTotal: Long, val uptimeMs: Long)
 
@@ -55,6 +80,31 @@ interface Env {
     fun torch(on: Boolean)
     fun volume(delta: Int): Int
     fun openCamera()
+    fun isLocked(): Boolean = false
+    fun reply(key: String, text: String): Boolean = false
+    fun dismiss(key: String) {}
+    fun call(): Call? = null
+    /** "yanitla", "reddet" veya "kapat". */
+    fun callAction(action: String) {}
+    fun navigation(): Note? = null
+    /** Son hava durumu; eskiyse arka planda yeniler. */
+    fun weather(): Weather? = null
+    fun weatherError(): String? = null
+    /** 0–1 arası frekans çubukları; ses alınamıyorsa null. */
+    fun spectrum(): FloatArray? = null
+    /** Kullanıcının eklediği dosyalar; true = video. */
+    fun userMedia(): List<Boolean> = emptyList()
+    fun galleryCount(): Int = 0
+    /** Resmi [cols]×[rows] renge indirger. */
+    fun pixels(key: String, cols: Int, rows: Int): IntArray? = null
+    fun qr(text: String): Array<BooleanArray>? = null
+    fun apps(): List<AppInfo> = emptyList()
+    /** Telefon ayarı açık mı; okunamıyorsa null. */
+    fun control(name: String): Boolean? = null
+    /** Platform eylemi: "ayar:wifi", "uygulama:paket", "ayna", "karart", "harita", "galeri", "uyu", "kilit". */
+    fun action(command: String) {}
+    fun usage(): Usage = Usage(0, 0, 0, 0, emptyList())
+    fun beep(kind: Int) {}
 }
 
 fun Env.getInt(key: String, def: Int) = get(key, def.toString()).toIntOrNull() ?: def
@@ -67,8 +117,13 @@ abstract class Page(val id: String, val title: String, val category: String) {
     /** true ise kaydırmalar sayfaya gider; sayfa değiştirmek için alttaki oklar kullanılır. */
     open val usesSwipe: Boolean get() = false
     open val needs: Set<Need> get() = emptySet()
-    /** true ise birkaç saniye dokunulmayınca alttaki çubuk gizlenir. */
-    open val immersive: Boolean get() = false
+    /** true ise tam ekran modunda bütün panele (kameraların çevresi dahil) çizer. */
+    open val full: Boolean get() = false
+    /** Çizim alanı; [full] sayfalar tam ekranda 976×596 alır. */
+    var vw = W
+    var vh = H
+    /** Tam ekranda kameraların kapladığı soldaki genişlik; yazılar bunun sağında tutulmalı. */
+    var inset = 0f
     open fun enter(env: Env) {}
     open fun leave(env: Env) {}
     /** Sayfa görünmese de çalışır (zamanlayıcı alarmı gibi). */

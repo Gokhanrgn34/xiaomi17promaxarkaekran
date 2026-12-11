@@ -3,13 +3,22 @@ package com.gokhan.arkaekran.android
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.StatusBarManager
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -19,56 +28,389 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import com.gokhan.arkaekran.R
+import com.gokhan.arkaekran.core.CONTROL_MODES
+import com.gokhan.arkaekran.core.Charge
 import com.gokhan.arkaekran.core.Col
+import com.gokhan.arkaekran.core.Deck
 import com.gokhan.arkaekran.core.EmojiShow
+import com.gokhan.arkaekran.core.FONTS
+import com.gokhan.arkaekran.core.LENS_STYLES
 import com.gokhan.arkaekran.core.Led
 import com.gokhan.arkaekran.core.LedLights
+import com.gokhan.arkaekran.core.MusicShow
 import com.gokhan.arkaekran.core.TRANSITIONS
+import com.gokhan.arkaekran.core.allPages
 import com.gokhan.arkaekran.core.getInt
 import com.gokhan.arkaekran.core.putInt
 import rikka.shizuku.Shizuku
 
-/** Telefondaki ayar ekranı. */
+/** Telefondaki ayar ekranı: ana sayfada kategoriler, her kategorinin kendi sayfası. */
 class MainActivity : Activity() {
     private val app get() = application as App
-    private lateinit var status: TextView
+    private val env get() = app.env
+    private lateinit var column: LinearLayout
+    private lateinit var scroll: ScrollView
+    private var status: TextView? = null
+    private var section: String? = null
     private val permissionResult = Shizuku.OnRequestPermissionResultListener { _, _ -> refresh() }
     private val binderArrived = Shizuku.OnBinderReceivedListener { refresh() }
 
+    private val sections = listOf(
+        "ekran" to "🖥  Ekran ve düzen", "led" to "✨  LED yazı ve efektler", "rutin" to "🔁  Rutin ve otomatik gösteri",
+        "guc" to "⏱  Açılma, kapanma, süreler", "sarj" to "🔋  Şarj animasyonları", "bildirim" to "🔔  Bildirim ve arama",
+        "medya" to "🖼  Medya, müzik, hava", "kartim" to "🪪  Kartım: QR ve acil bilgi", "uygulama" to "📱  Uygulama yansıtma ve kısayollar",
+        "sayfalar" to "🧩  Sayfalar (aç / kapat)", "istatistik" to "📊  İstatistik, izinler, hakkında",
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val column = LinearLayout(this).apply {
+        column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(32))
+            setPadding(dp(18), dp(10), dp(18), dp(40))
         }
-        val scroll = ScrollView(this).apply { addView(column) }
+        scroll = ScrollView(this).apply {
+            setBackgroundColor(0xFF000000.toInt())
+            addView(column)
+        }
         scroll.setOnApplyWindowInsetsListener { v, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
         setContentView(scroll)
+        Shizuku.addRequestPermissionResultListener(permissionResult)
+        Shizuku.addBinderReceivedListenerSticky(binderArrived)
+        show(savedInstanceState?.getString("bolum"))
+    }
 
-        column.title("Arka Ekran", 28f)
-        status = column.title("", 15f)
-        column.button("1) Shizuku izni ver") { askShizuku() }
-        column.button("2) Arka ekrana gönder") {
-            if (!Rear.ready()) toast("Önce Shizuku'yu başlatıp izin ver")
-            else {
-                KeeperService.start(this)
-                Rear.show(this)
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("bolum", section)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Library.forgetGallery()
+        refresh()
+    }
+
+    override fun onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(permissionResult)
+        Shizuku.removeBinderReceivedListener(binderArrived)
+        super.onDestroy()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (section != null) show(null) else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
+
+    private fun show(name: String?) {
+        section = name
+        status = null
+        column.removeAllViews()
+        scroll.scrollTo(0, 0)
+        if (name == null) home() else {
+            column.button("‹  Ana sayfa") { show(null) }
+            column.title(sections.first { it.first == name }.second, 22f)
+            when (name) {
+                "ekran" -> screenSection()
+                "led" -> ledSection()
+                "rutin" -> routineSection()
+                "guc" -> powerSection()
+                "sarj" -> chargeSection()
+                "bildirim" -> notificationSection()
+                "medya" -> mediaSection()
+                "kartim" -> cardSection()
+                "uygulama" -> appsSection()
+                "sayfalar" -> pagesSection()
+                "istatistik" -> statsSection()
             }
         }
-        column.button("Durdur (Xiaomi ekranına dön)") { KeeperService.stop(this) }
-        column.button("Bu ekranda dene") { startActivity(Intent(this, PreviewActivity::class.java)) }
+        refresh()
+    }
 
-        column.title("İzinler (isteğe bağlı)", 20f)
-        column.button("Bildirim ve müzik erişimi") {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    private fun home() {
+        column.title("Arka Ekran", 30f).setTypeface(null, Typeface.BOLD)
+        column.title("Gökhan Ergün tarafından", 14f).setTextColor(env.accent)
+        status = column.title("", 15f)
+        column.preview("hakkinda")
+        column.button("▶  Arka ekrana gönder", env.accent) {
+            if (!Rear.ready()) askShizuku() else {
+                KeeperService.start(this)
+                if (env.getInt("ekran.gecikme", 0) > 0) toast("${env.getInt("ekran.gecikme", 0)} saniye sonra açılacak")
+            }
         }
+        column.button("■  Durdur (Xiaomi ekranına dön)") { KeeperService.stop(this) }
+        column.button("👁  Bu ekranda dene (birebir benzetim)") { startActivity(Intent(this, PreviewActivity::class.java)) }
+        column.button("Shizuku izni ver") { askShizuku() }
+        column.title("Ayarlar", 18f)
+        for ((id, label) in sections) column.button(label) { show(id) }
+    }
+
+    private fun screenSection() {
+        column.preview("dijital")
+        column.toggle("Tam ekran (efektler kameraların çevresini de doldurur)", "tam", "1")
+        column.choice("Arka ekran kontrolü", "kontrol", 0, CONTROL_MODES)
+        column.slider("Düğmeler kaç saniyede gizlensin", "buton.sure", 4, 2, 15, "sn")
+        column.title("Kaydırma: sağ-sol sayfa, yukarı menü, aşağı kontrol paneli. Kamera bölgesine basılı tutmak menüyü açar.", 13f)
+        column.slider("Arka ekran parlaklığı", "parlaklik", 100, 10, 100, "%")
+        column.title("Tema", 17f)
+        val colors = listOf("Turuncu", "Mavi", "Yeşil", "Mor", "Pembe", "Camgöbeği", "Sarı", "Beyaz")
+        column.choice("Tema rengi", "renk", 0, colors)
+        column.title("Kameraların çevresi", 17f)
+        column.multi("Kamera süsü", "lens.sus", LENS_STYLES, 0)
+        column.slider("Merceklerin yatay yeri", "lens.x", 148, 60, 240, "")
+        column.slider("Üst mercek yüksekliği", "lens.y1", 160, 60, 280, "")
+        column.slider("Alt mercek yüksekliği", "lens.y2", 436, 300, 540, "")
+        column.slider("Mercek büyüklüğü", "lens.r", 105, 60, 140, "")
+        column.slider("Kameralara ayrılan genişlik", "kamera.pay", 296, 0, 330, "")
+        column.toggle("Kameralar sağ tarafta (görüntü ters yerdeyse)", "kamera.sag", "0")
+        column.title("Sayfa geçişleri", 17f)
+        column.toggle("Geçiş animasyonu", "gecis.acik", "1")
+        column.multi("Geçiş türü", "gecis.tur", TRANSITIONS.drop(1), 0)
+        column.slider("Geçiş süresi", "gecis.ms", 550, 200, 1500, "ms")
+        column.toggle("Titreşim", "titresim", "1")
+    }
+
+    private fun ledSection() {
+        val preview = column.preview("led")
+        column.field("Yazıların (birden fazlaysa | ile ayır, emoji olur)", "led.yazi", "MERHABA ✨")
+        column.choice("Gösterilecek yazı", "led.mesaj", 0) { Led.messages(env) }
+        column.multi("Yazı hareketi", "led.efekt", Led.EFFECTS, 0)
+        column.multi("Renk", "led.renk", Led.COLORS, 9)
+        column.choice("Yazı tipi", "led.stil", 1, Led.STYLES)
+        column.choice("Yazı biçimi (Normal yazıda)", "led.font", 0, FONTS)
+        column.slider("Yazı büyüklüğü", "led.boyut", 100, 30, 200, "%")
+        column.choice("Hız", "led.hiz", 2, listOf("1 (yavaş)", "2", "3", "4", "5 (hızlı)"))
+        column.button("🎲  Rastgele karıştır", env.accent) {
+            env.putInt("led.efekt.mod", 0); env.putInt("led.renk.mod", 0)
+            env.putInt("led.efekt", (0 until Led.EFFECTS.size).random())
+            env.putInt("led.renk", (0 until Led.COLORS.size).random())
+            env.putInt("led.stil", (0..1).random())
+            env.putInt("led.font", FONTS.indices.random())
+            show("led")
+        }
+        column.button("Arka ekranda göster") { run("sayfa:led") }
+
+        column.title("Işık efektleri", 17f)
+        val lights = column.preview("isiklar")
+        column.multi("Işık deseni", "isik.desen", LedLights.NAMES, 0)
+        column.toggle("Desenin üstünde yazımı göster (yukarıdaki yazı ve hareketle)", "isik.yazi", "0")
+        column.button("Arka ekranda göster") { run("sayfa:isiklar") }
+
+        column.title("Emoji ve piksel", 17f)
+        column.choice("Emoji grubu", "emoji.grup", 0, EmojiShow.GROUPS.map { it.first })
+        column.multi("Emoji animasyonu", "emoji.anim", EmojiShow.ANIMS, 0)
+        column.button("Emojileri göster") { run("sayfa:emoji") }
+        column.button("Piksel animasyonları göster") { run("sayfa:piksel") }
+        column.choice("LED fotoğraf çözünürlüğü", "ledfoto.piksel", 2, listOf("16 sütun", "24 sütun", "32 sütun", "48 sütun", "64 sütun", "Otomatik"))
+        column.button("Eklediğim resimleri LED olarak göster") { run("sayfa:ledfoto") }
+        preview.invalidate()
+        lights.invalidate()
+    }
+
+    private fun routineSection() {
+        column.title("Hangi sayfaların hangi sırayla, kaç saniye görüneceğini sen belirle. Farklı kategorileri karıştırabilirsin.", 14f)
+        column.toggle("Rutinim çalışsın", "rutin.acik", "0")
+        column.toggle("Rutini rastgele sırayla oynat", "rutin.rastgele", "0")
+        val seconds = listOf(5, 10, 15, 20, 30, 45, 60, 120, 300)
+        fun steps() = env.get("rutin", "").split(',').filter { it.contains(':') }.toMutableList()
+        fun save(list: List<String>) {
+            env.put("rutin", list.joinToString(","))
+            show("rutin")
+        }
+        column.button("＋  Adım ekle", env.accent) {
+            val pages = app.deck.pages
+            val names = pages.map { "${it.category} · ${it.title}" }.toTypedArray()
+            AlertDialog.Builder(this).setTitle("Hangi sayfa?").setItems(names) { _, p ->
+                AlertDialog.Builder(this).setTitle("Kaç saniye?")
+                    .setItems(seconds.map { "$it sn" }.toTypedArray()) { _, s -> save(steps() + "${pages[p].id}:${seconds[s]}") }.show()
+            }.show()
+        }
+        for ((i, step) in steps().withIndex()) {
+            val page = app.deck.find(step.substringBefore(':')) ?: continue
+            column.button("${i + 1}. ${page.title} — ${step.substringAfter(':')} sn   (düzenle)") {
+                AlertDialog.Builder(this).setTitle(page.title).setItems(arrayOf("Yukarı taşı", "Aşağı taşı", "Sil")) { _, a ->
+                    val list = steps()
+                    val item = list.removeAt(i)
+                    when (a) {
+                        0 -> list.add(maxOf(0, i - 1), item)
+                        1 -> list.add(minOf(list.size, i + 1), item)
+                    }
+                    save(list)
+                }.show()
+            }
+        }
+        column.button("Rutini temizle") { save(emptyList()) }
+        column.title("Rutin kapalıyken: otomatik gösteri", 17f)
+        val auto = listOf(0, 3, 5, 10, 15, 20, 30, 60, 120)
+        column.picker("Bütün sayfaları sırayla gez", "oto", auto, { if (it == 0) "Kapalı" else "$it sn'de bir" }, 0)
+        column.slider("Sırayla/rastgele efekt değişme süresi (LED hareketi)", "led.efekt.sure", 6, 2, 60, "sn")
+        column.slider("Renk değişme süresi", "led.renk.sure", 6, 2, 60, "sn")
+        column.slider("Işık deseni değişme süresi", "isik.desen.sure", 6, 2, 60, "sn")
+        column.title("Gösteri sırasında düğmeler gizlidir; arka ekrana bir kez dokununca çıkar.", 13f)
+    }
+
+    private fun powerSection() {
+        column.toggle("Arka ekran hep açık kalsın (pil harcar)", "acik", "0")
+        column.picker("Dokunulmazsa kapansın", "ekran.sure", listOf(0, 10, 30, 60, 120, 300, 600, 1800), { time(it, "Kapanmasın") }, 0)
+        column.picker("“Gönder” dedikten sonra gecikmeli aç", "ekran.gecikme", listOf(0, 3, 5, 10, 30, 60), { time(it, "Hemen") }, 0)
+        column.title("Ön ekran kapanınca", 17f)
+        column.choice("Davranış", "kapali.mod", 0, listOf("Bir şey yapma", "Arka ekranı aç", "Arka ekranı kapat"))
+        column.picker("Açıksa ne kadar kalsın", "kapali.sure", listOf(0, 10, 30, 60, 300, 900), { time(it, "Süresiz") }, 0)
+        column.title("Sensör", 17f)
+        column.toggle("Telefon düz konunca (arka ekran masaya bakınca) kapat, kaldırınca aç", "duz.kapat", "0")
+        column.title("Saat planı (SS:DD, boşsa kapalı)", 17f)
+        column.field("Her gün şu saatte aç", "plan.ac", "")
+        column.field("Her gün şu saatte kapat", "plan.kapa", "")
+        column.title("Kapalıyken arka ekrana dokunmak yeniden açar. Bu ayarlar “Arka ekrana gönder” açıkken çalışır.", 13f)
+    }
+
+    private fun chargeSection() {
+        column.preview("sarj")
+        column.toggle("Şarja takılınca / çıkarılınca arka ekranda göster", "sarj.acik", "1")
+        column.multi("Animasyon (${Charge.STYLES.size} seçenek)", "sarj.stil", Charge.STYLES, 0)
+        column.picker("Takılınca ne kadar görünsün", "sarj.sure", listOf(5, 12, 30, 60, 0), { time(it, "Şarj boyunca") }, 12)
+        column.slider("Sırayla/rastgele değişme süresi", "sarj.stil.sure", 6, 3, 60, "sn")
+        column.button("Arka ekranda göster") { run("sayfa:sarj") }
+        column.title("Sıvı ve baloncuk animasyonları telefonu eğince hareket eder.", 13f)
+    }
+
+    private fun notificationSection() {
+        column.button("Bildirim ve müzik erişimi ver") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        column.toggle("Yeni bildirim arka ekranda açılır pencereyle gelsin", "bildirim.acilir", "1")
+        column.slider("Açılır pencere süresi", "bildirim.sure", 6, 2, 30, "sn")
+        column.toggle("Bildirim gelince arka ekranı uyandır", "bildirim.uyandir", "1")
+        column.toggle("Telefon kilitliyken içerikleri gizle (yanıt da kapalı)", "gizle", "1")
+        column.button("Hangi uygulamalar gösterilsin?") { appList("Bildirimi gösterilen uygulamalar", "bildirim.kapali", inverted = true) }
+        column.button("Hangilerinin içeriği gizlensin?") { appList("İçeriği gizli uygulamalar", "bildirim.gizli", inverted = false) }
+        column.field("Hazır cevaplar (| ile ayır, en fazla 5)", "hizli", "Tamam 👍|Geliyorum|Müsait değilim|Sonra ararım|Teşekkürler 🙏")
+        column.title("Arama", 17f)
+        column.toggle("Gelen aramayı arka ekranda göster (telefon ve WhatsApp vb.)", "arama.acik", "1")
+        column.button("Arama yanıtlama izni") { ask(Manifest.permission.ANSWER_PHONE_CALLS) }
+    }
+
+    private fun mediaSection() {
+        column.preview("slayt")
+        column.button("＋  Resim, GIF veya video ekle", env.accent) {
+            startActivityForResult(
+                Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
+                PICK,
+            )
+        }
+        val files = Library.files(this)
+        column.title("Eklenen dosya: ${files.size}", 14f)
+        if (files.isNotEmpty()) column.button("Dosya sil") {
+            AlertDialog.Builder(this).setTitle("Silinecek dosya")
+                .setItems(files.map { it.name }.toTypedArray()) { _, i ->
+                    files[i].delete()
+                    Library.changed()
+                    show("medya")
+                }.show()
+        }
+        column.slider("Slayt süresi", "slayt.sure", 5, 2, 60, "sn")
+        column.toggle("Rastgele sıra", "slayt.rastgele", "0")
+        column.toggle("Ekranı doldur (kırp)", "slayt.doldur", "1")
+        column.toggle("Resmin üstünde saat", "slayt.saat", "0")
+        column.toggle("Video sesi", "slayt.ses", "0")
+        column.button("Slaytı arka ekranda göster") { run("sayfa:slayt") }
+        column.button("Galeri izni") { ask(Manifest.permission.READ_MEDIA_IMAGES) }
+        column.title("Müzik ışık gösterisi", 17f)
+        column.button("Ses analizi izni (mikrofon izni olarak sorulur; kayıt yapılmaz)") { ask(Manifest.permission.RECORD_AUDIO) }
+        column.multi("Gösteri türü", "muzik.stil", MusicShow.STYLES, 0)
+        column.toggle("Parça adını göster", "muzik.bilgi", "1")
+        column.title("Hava durumu", 17f)
+        column.field("Şehir", "hava.sehir", "İstanbul")
+        column.button("Hava durumunu yenile") {
+            env.reloadWeather()
+            env.putInt("hava.onizle", -1)
+            run("sayfa:hava")
+        }
+        column.title("Bak Buraya!", 17f)
+        column.toggle("Fotoğraf çekerken kendiliğinden ses çıkar", "bak.ses", "0")
+        column.button("Dikkat çekici animasyonu göster") { run("sayfa:bakburaya") }
+    }
+
+    private fun cardSection() {
+        column.preview("qr")
+        column.title("Karekodlar (boş bırakılanlar gösterilmez)", 17f)
+        column.field("Instagram kullanıcı adı", "qr.instagram", "")
+        column.field("Wi-Fi adı", "qr.wifi.ad", "")
+        column.field("Wi-Fi şifresi", "qr.wifi.sifre", "")
+        column.field("IBAN", "qr.iban", "")
+        column.field("IBAN sahibi", "qr.iban.ad", "")
+        column.field("WhatsApp numarası (90... şeklinde)", "qr.whatsapp", "")
+        column.field("Başka bağlantı veya metin", "qr.ozel", "")
+        column.button("Karekodu arka ekranda göster") { run("sayfa:qr") }
+        column.title("Acil durum bilgisi", 17f)
+        column.title("Bu bilgiler yalnızca telefonda saklanır. Arka ekranı gören herkes okuyabilir.", 13f)
+        column.field("Ad soyad", "ice.ad", "")
+        column.field("Kan grubu", "ice.kan", "")
+        column.field("Alerjiler", "ice.alerji", "")
+        column.field("Not / kullanılan ilaç", "ice.not", "")
+        column.field("Aranacak kişi", "ice.kisi", "")
+        column.field("Telefonu", "ice.tel", "")
+        column.toggle("Telefon kilitliyken arka ekranda “ACİL” düğmesi dursun", "ice.kilit", "0")
+        column.title("İsim kartı", 17f)
+        column.field("Ad", "kart.ad", "Gökhan")
+        column.field("Alt yazı", "kart.alt", "Telefondan düzenle")
+    }
+
+    private fun appsSection() {
+        column.title("Uygulamayı arka ekrana almak Shizuku ister ve HyperOS sürümüne göre değişebilir.", 13f)
+        column.button("Mini başlatıcıyı arka ekranda aç", env.accent) { run("sayfa:launcher") }
+        column.button("Başlatıcıda önce gelecek uygulamalar") { appList("Favoriler", "favori", inverted = false) }
+        column.button("Ön ekranı karart (arka ekranı kullan)") { run("karart") }
+        column.button("Arka ekran düğmeleri izni (üstte gösterme)") {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }
+        column.picker("Yansıtılan uygulamanın yazı sıklığı (DPI)", "dpi", listOf(0, 200, 260, 320, 380, 450), { if (it == 0) "Değiştirme" else "$it" }, 0)
+        column.title("Hızlı ayar kutucukları ve widget", 17f)
+        column.button("“Arka Ekran” kutucuğunu panele ekle") { addTile(ToggleTile::class.java, "Arka Ekran") }
+        column.button("“Arkaya Yansıt” kutucuğunu panele ekle") { addTile(MirrorTile::class.java, "Arkaya Yansıt") }
+        column.button("Ana ekrana widget ekle") {
+            val manager = getSystemService(AppWidgetManager::class.java)
+            if (!manager.requestPinAppWidget(ComponentName(this, PanelWidget::class.java), null, null)) {
+                toast("Ana ekranda boş yere basılı tutup widget listesinden Arka Ekran'ı ekle")
+            }
+        }
+        column.title("Kontrol paneli: arka ekranda aşağı kaydır.", 13f)
+    }
+
+    private fun pagesSection() {
+        column.title("İşareti kaldırılan sayfalar menüde ve gezinmede görünmez. Toplam ${app.deck.pages.size} sayfa.", 13f)
+        for ((category, pages) in app.deck.pages.groupBy { it.category }) {
+            column.title(category, 17f)
+            for (page in pages) {
+                val box = CheckBox(this)
+                box.text = page.title
+                box.isChecked = page.id !in set("kapali")
+                box.setOnCheckedChangeListener { _, checked -> mark("kapali", page.id, !checked) }
+                column.addView(box)
+            }
+        }
+    }
+
+    private fun statsSection() {
+        val u = env.usage()
+        column.title("Arka ekran bugün: ${u.todayMin} dk\nToplam: ${u.totalMin} dk · ${u.sessions} açılış\nAçıkken pilde düşen: %${u.batteryUsed} (telefonun tamamı)", 16f)
+        column.preview("kullanim")
+        column.button("İstatistiği sıfırla") {
+            Stats.clear(env)
+            show("istatistik")
+        }
+        column.title("İzinler", 17f)
         column.button("Konum (hız), adım ve durum bildirimi") {
             requestPermissions(
                 arrayOf(
@@ -80,103 +422,72 @@ class MainActivity : Activity() {
         column.button("Arka planda kapanmasın (uygulama ayarları)") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }
-
-        column.title("LED ve animasyonlar", 20f)
-        column.field("LED yazıların (birden fazlaysa | ile ayır, emoji olur)", "led.yazi", "MERHABA ✨")
-        column.choice("Yazı efekti", "led.efekt", 0, Led.EFFECTS)
-        column.choice("Yazı rengi", "led.renk", 9, Led.COLORS)
-        column.choice("Yazı stili", "led.stil", 1, Led.STYLES)
-        column.choice("Yazı hızı", "led.hiz", 2, listOf("1 (yavaş)", "2", "3", "4", "5 (hızlı)"))
-        column.choice("Gösterilecek mesaj", "led.mesaj", 0) { Led.messages(app.env) }
-        column.choice("Işık deseni", "isik.desen", 0, LedLights.NAMES)
-        column.choice("Emoji grubu", "emoji.grup", 0, EmojiShow.GROUPS.map { it.first })
-        column.choice("Emoji animasyonu", "emoji.anim", 0, EmojiShow.ANIMS)
-        column.choice("Sayfa geçiş animasyonu", "gecis", 1, TRANSITIONS)
-        val seconds = listOf(0, 5, 10, 20, 30, 60)
-        column.button("Otomatik gösteri (sayfaları sırayla gez)") {
-            val labels = seconds.map { if (it == 0) "Kapalı" else "$it saniyede bir" }.toTypedArray()
-            AlertDialog.Builder(this).setTitle("Otomatik gösteri")
-                .setItems(labels) { _, i -> app.env.putInt("oto", seconds[i]) }.show()
-        }
-        for ((label, id) in listOf("LED yazıyı göster" to "led", "Işık efektlerini göster" to "isiklar", "Emojileri göster" to "emoji", "Piksel animasyonları göster" to "piksel")) {
-            column.button("▶ $label") {
-                app.deck.open(app.deck.pages.first { it.id == id }, app.env)
-                toast("Seçildi. Arka ekran açık değilse “Arka ekrana gönder”e bas.")
-            }
-        }
-
-        column.title("Görünüm", 20f)
-        val colors = arrayOf("Turuncu", "Mavi", "Yeşil", "Mor", "Pembe", "Camgöbeği", "Sarı", "Beyaz")
-        lateinit var color: Button
-        fun colorIndex() = (app.env.get("renk", "0").toIntOrNull() ?: 0).mod(colors.size)
-        color = column.button("") {
-            app.env.put("renk", ((colorIndex() + 1) % colors.size).toString())
-            color.text = "Tema rengi: ${colors[colorIndex()]}"
-            color.setTextColor(Col.ACCENTS[colorIndex()])
-        }
-        color.text = "Tema rengi: ${colors[colorIndex()]}"
-        color.setTextColor(Col.ACCENTS[colorIndex()])
-        column.button("Fotoğraf çerçevesi için fotoğraf seç") {
-            startActivityForResult(
-                Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), 3,
-            )
-        }
-        column.field("Kayan yazı", "tabela.yazi", "Merhaba! 👋")
-        column.field("İsim kartı: ad", "kart.ad", "Gökhan")
-        column.field("İsim kartı: alt yazı", "kart.alt", "Telefondan düzenle")
-        column.field("Çarkıfelek seçenekleri (virgülle)", "cark.secenek", "Evet,Hayır,Belki,Sonra,Kesinlikle,Asla")
-        column.field("Kamera boşluğu (0-400, varsayılan 296)", "kamera.pay", "296")
-
-        column.title("Davranış", 20f)
-        column.toggle("Arka ekran hep açık kalsın (pil harcar)", "acik", "0")
-        column.toggle("Kilitliyken bildirim içeriğini gizle", "gizle", "1")
-        column.toggle("Titreşim", "titresim", "1")
-        column.toggle("Kameralar sağ tarafta (görüntü ters yerdeyse)", "kamera.sag", "0")
-
-        column.title("Sayfalar (${app.deck.pages.size})", 20f)
-        for ((category, pages) in app.deck.pages.groupBy { it.category }) {
-            column.title(category, 16f)
-            for (page in pages) {
-                val box = CheckBox(this)
-                box.text = page.title
-                box.isChecked = page.id !in off()
-                box.setOnCheckedChangeListener { _, checked ->
-                    val set = off().toMutableSet()
-                    if (checked) set.remove(page.id) else set.add(page.id)
-                    app.env.put("kapali", set.joinToString(","))
-                }
-                column.addView(box)
-            }
-        }
-
-        Shizuku.addRequestPermissionResultListener(permissionResult)
-        Shizuku.addBinderReceivedListenerSticky(binderArrived)
+        column.title("Hakkında", 17f)
+        column.title("Arka Ekran\nBu uygulama Gökhan Ergün tarafından.\nHava durumu: Open-Meteo.com", 15f)
     }
 
-    override fun onResume() {
-        super.onResume()
-        refresh()
+    // ---- yardımcılar ----
+
+    private fun time(seconds: Int, zero: String) = when {
+        seconds == 0 -> zero
+        seconds < 60 -> "$seconds sn"
+        else -> "${seconds / 60} dk"
     }
 
-    override fun onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(permissionResult)
-        Shizuku.removeBinderReceivedListener(binderArrived)
-        super.onDestroy()
+    private fun run(command: String) {
+        Actions.run(this, command)
+        if (command.startsWith("sayfa:")) toast("Arka ekrana gönderildi")
+    }
+
+    private fun addTile(tile: Class<*>, label: String) {
+        getSystemService(StatusBarManager::class.java).requestAddTileService(
+            ComponentName(this, tile), label, Icon.createWithResource(this, R.drawable.ic_app), mainExecutor,
+        ) { }
+    }
+
+    private fun ask(permission: String) {
+        if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) toast("İzin zaten verilmiş")
+        else requestPermissions(arrayOf(permission), 2)
+    }
+
+    private fun set(key: String) = env.get(key, "").split(',').filter { it.isNotEmpty() }.toSet()
+
+    private fun mark(key: String, item: String, on: Boolean) {
+        val items = env.get(key, "").split(',').filter { it.isNotEmpty() && it != item }
+        env.put(key, (if (on) items + item else items).joinToString(","))
+    }
+
+    private fun appList(title: String, key: String, inverted: Boolean) {
+        val apps = env.apps()
+        val chosen = set(key)
+        val checked = BooleanArray(apps.size) { (apps[it].pkg in chosen) != inverted }
+        AlertDialog.Builder(this).setTitle(title)
+            .setMultiChoiceItems(apps.map { it.label }.toTypedArray(), checked) { _, i, on -> mark(key, apps[i].pkg, on != inverted) }
+            .setPositiveButton("Tamam", null).show()
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        val uri = data?.data ?: return
-        if (requestCode != 3 || resultCode != RESULT_OK) return
-        val ok = runCatching {
-            contentResolver.openInputStream(uri)!!.use { input ->
-                CanvasPainter.photoFile(this).outputStream().use { input.copyTo(it) }
-            }
-        }.isSuccess
-        toast(if (ok) "Fotoğraf kaydedildi" else "Fotoğraf okunamadı")
+        if (requestCode != PICK || resultCode != RESULT_OK || data == null) return
+        val clip = data.clipData
+        val uris = if (clip != null) (0 until clip.itemCount).map { clip.getItemAt(it).uri } else listOfNotNull(data.data)
+        val folder = Library.folder(this)
+        var added = 0
+        for ((i, uri) in uris.withIndex()) {
+            val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "dosya"
+            // Dosya adı yalnızca uzantısı için kullanılır; klasör dışına yazılamaz.
+            val extension = name.substringAfterLast('.', "jpg").filter { it.isLetterOrDigit() }.take(5)
+            val target = java.io.File(folder, "${System.currentTimeMillis()}-$i.$extension")
+            val ok = runCatching {
+                contentResolver.openInputStream(uri)!!.use { input -> target.outputStream().use { input.copyTo(it) } }
+            }.isSuccess
+            if (ok) added++ else target.delete()
+        }
+        Library.changed()
+        toast("$added dosya eklendi")
+        show("medya")
     }
-
-    private fun off() = app.env.get("kapali", "").split(',').filter { it.isNotEmpty() }.toSet()
 
     private fun askShizuku() {
         val running = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
@@ -187,32 +498,60 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
+        val view = status ?: return
         val running = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
-        status.text = when {
-            Rear.ready() -> "✅ Shizuku hazır"
+        view.text = when {
+            Rear.ready() -> "✅ Shizuku hazır" + if (KeeperService.running) " · arka ekran açık" else ""
             running -> "⚠️ Shizuku çalışıyor, izin ver"
             else -> "❌ Shizuku çalışmıyor (arka ekran için gerekli)"
         }
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+    private fun rounded(color: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(16).toFloat()
+    }
+
+    private fun LinearLayout.add(view: View, height: Int = WRAP_CONTENT) {
+        addView(view, LinearLayout.LayoutParams(MATCH_PARENT, height).apply { topMargin = dp(8) })
+    }
 
     private fun LinearLayout.title(text: String, size: Float): TextView {
         val view = TextView(context)
         view.text = text
         view.textSize = size
-        view.setPadding(0, dp(14), 0, dp(6))
-        addView(view)
+        view.setTextColor(0xFFE5E5EA.toInt())
+        view.setPadding(dp(4), dp(8), dp(4), 0)
+        add(view)
         return view
     }
 
-    private fun LinearLayout.button(text: String, action: (View) -> Unit): Button {
+    private fun LinearLayout.button(text: String, color: Int = Col.DARK, action: () -> Unit): Button {
         val view = Button(context)
         view.text = text
         view.isAllCaps = false
-        view.setOnClickListener(action)
-        addView(view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        view.textSize = 15f
+        view.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        view.setPadding(dp(18), dp(12), dp(18), dp(12))
+        view.background = rounded(color)
+        view.setTextColor(if (color == Col.DARK) 0xFFF5F5F7.toInt() else 0xFF000000.toInt())
+        view.stateListAnimator = null
+        view.setOnClickListener { action() }
+        add(view)
+        return view
+    }
+
+    /** Canlı, dokunulabilir arka ekran önizlemesi. */
+    private fun LinearLayout.preview(page: String): PanelView {
+        // Kendi sayfa listesi var; arka ekrandaki oyunları ve açık sayfayı etkilemez.
+        val deck = Deck(allPages(), persist = false)
+        deck.find(page)?.let { deck.open(it, env) }
+        val view = PanelView(context, deck, true)
+        val width = resources.displayMetrics.widthPixels - dp(36)
+        add(view, width * 596 / 976)
         return view
     }
 
@@ -224,36 +563,110 @@ class MainActivity : Activity() {
         lateinit var button: Button
         fun update() {
             val list = options()
-            button.text = "$label: ${list[app.env.getInt(key, def).mod(list.size)]}"
+            button.text = "$label:  ${list[env.getInt(key, def).mod(list.size)]}"
         }
         button = button("") {
             AlertDialog.Builder(context).setTitle(label)
-                .setItems(options().toTypedArray()) { _, i -> app.env.putInt(key, i); update() }
+                .setItems(options().toTypedArray()) { _, i -> env.putInt(key, i); update() }
                 .show()
         }
         update()
     }
 
+    private fun LinearLayout.picker(label: String, key: String, values: List<Int>, name: (Int) -> String, def: Int) {
+        lateinit var button: Button
+        fun update() { button.text = "$label:  ${name(env.getInt(key, def))}" }
+        button = button("") {
+            AlertDialog.Builder(context).setTitle(label)
+                .setItems(values.map(name).toTypedArray()) { _, i -> env.putInt(key, values[i]); update() }
+                .show()
+        }
+        update()
+    }
+
+    /** Tek seçim, ya da işaretlenenleri sırayla / rastgele oynatma. */
+    private fun LinearLayout.multi(label: String, key: String, options: List<String>, def: Int) {
+        lateinit var button: Button
+        fun update() {
+            button.text = "$label:  " + when (env.getInt("$key.mod", 0)) {
+                1 -> "Sırayla (${count(key, options.size)})"
+                2 -> "Rastgele (${count(key, options.size)})"
+                else -> options[env.getInt(key, def).mod(options.size)]
+            }
+        }
+        button = button("") {
+            AlertDialog.Builder(context).setTitle(label)
+                .setItems(arrayOf("Tek bir tane seç", "İşaretlediklerimi sırayla oynat", "İşaretlediklerimi rastgele oynat")) { _, mode ->
+                    if (mode == 0) {
+                        AlertDialog.Builder(context).setTitle(label).setItems(options.toTypedArray()) { _, i ->
+                            env.putInt("$key.mod", 0); env.putInt(key, i); update()
+                        }.show()
+                    } else {
+                        val marked = set("$key.sec")
+                        val checked = BooleanArray(options.size) { marked.isEmpty() || it.toString() in marked }
+                        AlertDialog.Builder(context).setTitle("Hangileri?")
+                            .setMultiChoiceItems(options.toTypedArray(), checked) { _, i, on -> checked[i] = on }
+                            .setPositiveButton("Tamam") { _, _ ->
+                                env.put("$key.sec", checked.indices.filter { checked[it] }.joinToString(","))
+                                env.putInt("$key.mod", mode)
+                                update()
+                            }.show()
+                    }
+                }.show()
+        }
+        update()
+    }
+
+    private fun count(key: String, all: Int) = set("$key.sec").size.let { if (it == 0) "hepsi" else "$it tane" }
+
+    private fun LinearLayout.slider(label: String, key: String, def: Int, min: Int, max: Int, unit: String) {
+        val text = title("", 14f)
+        fun update(v: Int) { text.text = "$label:  $v $unit" }
+        val bar = SeekBar(context)
+        bar.min = min
+        bar.max = max
+        bar.progress = env.getInt(key, def)
+        update(bar.progress)
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar, value: Int, fromUser: Boolean) {
+                if (fromUser) env.putInt(key, value)
+                update(value)
+            }
+            override fun onStartTrackingTouch(s: SeekBar) {}
+            override fun onStopTrackingTouch(s: SeekBar) {}
+        })
+        add(bar)
+    }
+
     private fun LinearLayout.field(label: String, key: String, def: String) {
         title(label, 13f)
         val edit = EditText(context)
-        edit.setText(app.env.get(key, def))
-        edit.maxLines = 1
-        edit.setSingleLine()
+        edit.setText(env.get(key, def))
+        edit.setTextColor(0xFFFFFFFF.toInt())
+        edit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        edit.background = rounded(Col.DARK)
+        edit.setPadding(dp(14), dp(12), dp(14), dp(12))
         edit.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable) = app.env.put(key, s.toString())
+            override fun afterTextChanged(s: Editable) { env.put(key, s.toString()) }
         })
-        addView(edit, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        add(edit)
     }
 
     private fun LinearLayout.toggle(label: String, key: String, def: String) {
         val view = Switch(context)
         view.text = label
-        view.isChecked = app.env.get(key, def) == "1"
-        view.setPadding(0, dp(10), 0, dp(10))
-        view.setOnCheckedChangeListener { _, checked -> app.env.put(key, if (checked) "1" else "0") }
-        addView(view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        view.textSize = 15f
+        view.setTextColor(0xFFF5F5F7.toInt())
+        view.isChecked = env.get(key, def) == "1"
+        view.setPadding(dp(14), dp(12), dp(14), dp(12))
+        view.background = rounded(Col.DARK)
+        view.setOnCheckedChangeListener { _, checked -> env.put(key, if (checked) "1" else "0") }
+        add(view)
+    }
+
+    private companion object {
+        const val PICK = 3
     }
 }

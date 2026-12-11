@@ -1,13 +1,22 @@
 package com.gokhan.arkaekran.core
 
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
 /** Bütün sayfalar. Yeni bir "uygulama" eklemek için sınıfını yazıp buraya eklemek yeterli. */
 fun allPages(): List<Page> = listOf(
-    LedStudio(), LedLights(), EmojiShow(), PixelArt(),
+    LedStudio(), LedLights(), EmojiShow(), PixelArt(), LedPhoto(),
     DigitalClock(), AnalogClock(), GiantClock(), WordClock(), BinaryClock(), WorldClock(), CalendarPage(), YearProgress(), DayCounter(),
-    BatteryPage(), MediaPage(), NotificationsPage(), CameraPage(), SystemPage(),
+    NotificationsPage(), MiniLauncher(), PhoneControls(), RearBrightness(), NavigationPage(), MediaPage(), CameraPage(),
+    ChargePage(), BatteryPage(), UsagePage(), SystemPage(),
+    WeatherPage(), MusicShow(), AttentionPage(),
+    Slideshow(), GalleryPage(),
+    QrPage(), EmergencyPage(), NameCard(), AboutPage(),
     Stopwatch(), Countdown(), Pomodoro(), Calculator(), Flashlight(), CompassPage(), Level(), Speedometer(), Steps(), LightMeter(),
     Tally("zikir", "Zikirmatik", 33), Tally("sayi", "Sayaç", 0), Scoreboard(), Metronome(), TapTempo(), Ruler(), Tip(),
     Snake(), Game2048(), TicTacToe(), Memory(), Flappy(), Breakout(), Mines(), SlidingPuzzle(), Simon(), Reaction(),
+    Tetris(), Pong(), WhackAMole(), CarRace(), Maze(), SpaceShooter(), MathQuiz(), ConnectFour(),
     Dice(), Coin(), Wheel(), RandomNumber(),
     Picker("kure", "Sihirli Küre", "Sorunu sor, dokun", listOf(
         "Kesinlikle evet", "Hayır", "Büyük ihtimalle", "Şimdi söyleyemem", "Hiç şüphen olmasın", "Pek sanmıyorum",
@@ -20,89 +29,161 @@ fun allPages(): List<Page> = listOf(
         "Mercimek çorbası", "Kuru fasulye pilav", "Mantı", "Lahmacun", "İskender", "Menemen", "Karnıyarık", "Pide",
         "Izgara köfte", "Makarna", "Balık ekmek", "Zeytinyağlı sarma")),
     Eyes(), Pet(),
-    PhotoPage(), NameCard(), Marquee(), Matrix(), Starfield(), Fireworks(), Aquarium(), Waves(), Breathing(),
+    Marquee(), Matrix(), Starfield(), Fireworks(), Aquarium(), Waves(), Breathing(),
 )
+
+/** Arka panel: 976×596; soldaki bölümde iki kamera durur. */
+object Panel {
+    const val W = 976f
+    const val H = 596f
+    fun inset(env: Env) = env.getInt("kamera.pay", 296).coerceIn(0, 330).toFloat()
+    fun cameraRight(env: Env) = env.getInt("kamera.sag", 0) == 1
+    /** Normal sayfaların sol kenarı. */
+    fun pageX(env: Env): Float {
+        val free = (W - inset(env) - Page.W) / 2
+        return if (cameraRight(env)) free else inset(env) + free
+    }
+    const val PAGE_Y = 18f
+    /** Kamera merkezleri (x, y1, y2) ve yarıçapı; ayarlardan hizalanabilir. */
+    fun lenses(env: Env): Triple<Float, Float, Float> {
+        val x = env.getInt("lens.x", 148).toFloat()
+        return Triple(if (cameraRight(env)) W - x else x, env.getInt("lens.y1", 160).toFloat(), env.getInt("lens.y2", 436).toFloat())
+    }
+    fun lensRadius(env: Env) = env.getInt("lens.r", 105).toFloat()
+}
 
 /** Sayfa geçiş animasyonları. */
 val TRANSITIONS = listOf(
-    "Yok", "Rastgele", "Yandan kayma", "Alttan yükselme", "Solma", "Büyüme", "Çevirme", "Dönme",
-    "Perde", "Jaluzi", "Pikseller", "Zıplama",
+    "Yok", "Yandan kayma", "Alttan yükselme", "Solma", "Büyüme", "Çevirme", "Dönme", "Perde", "Jaluzi", "Pikseller", "Zıplama",
 )
 
+/** Kameraların çevresine çizilen süsler. */
+val LENS_STYLES = listOf("Yok", "Halka", "Nabız", "Gökkuşağı", "Gözler", "Radar", "Yörünge", "Pil halkası", "Saat halkası", "Ses halkası", "Kıvılcım")
+
+val CONTROL_MODES = listOf("Butonlar (kendiliğinden gizlenir)", "Butonlar hep görünsün", "Yalnızca kaydırma")
+
+fun drawLenses(p: Painter, env: Env, style: Int) {
+    if (style <= 0) return
+    val (x, y1, y2) = Panel.lenses(env)
+    val r = Panel.lensRadius(env)
+    val t = env.uptime() / 1000f
+    for ((n, y) in floatArrayOf(y1, y2).withIndex()) {
+        when (style) {
+            1 -> p.circle(x, y, r + 8, env.accent, 8f)
+            2 -> for (i in 0..2) {
+                val k = (t * 0.7f + i / 3f) % 1f
+                p.circle(x, y, r + k * 34, Col.alpha(env.accent, 1 - k), 6f)
+            }
+            3 -> for (i in 0 until 36) p.arc(x, y, r + 12, i * 10f + t * 90, 10.5f, hsv(i / 36f), 14f)
+            4 -> {
+                p.circle(x, y, r + 30, Col.WHITE, 40f)
+                val a = t * 1.7f + n * 0.3f
+                p.circle(x + cos(a) * (r + 24), y + sin(a * 0.8f) * (r + 24), 20f, Col.BG)
+            }
+            5 -> for (i in 0 until 12) p.arc(x, y, r + 14, t * 160 - i * 12 + n * 180, 12f, Col.alpha(Col.GREEN, 1 - i / 12f), 18f)
+            6 -> for (i in 0 until 6) {
+                val a = t * (1.5f + n * 0.4f) + i * PI.toFloat() / 3
+                p.circle(x + cos(a) * (r + 18), y + sin(a) * (r + 18), 10f, Col.ACCENTS[i % 7])
+            }
+            7 -> {
+                val b = env.battery()
+                p.arc(x, y, r + 12, 0f, 360f, Col.DARK, 12f)
+                p.arc(x, y, r + 12, -90f, b.level * 3.6f, if (b.charging) Col.GREEN else env.accent, 12f)
+            }
+            8 -> {
+                val c = java.util.Calendar.getInstance().apply { timeInMillis = env.now() }
+                val frac = if (n == 0) (c.get(java.util.Calendar.HOUR) * 60 + c.get(java.util.Calendar.MINUTE)) / 720f
+                else (c.get(java.util.Calendar.MINUTE) * 60 + c.get(java.util.Calendar.SECOND)) / 3600f
+                p.arc(x, y, r + 12, 0f, 360f, Col.DARK, 12f)
+                p.arc(x, y, r + 12, -90f, frac * 360, env.accent, 12f)
+            }
+            9 -> {
+                val s = env.spectrum()
+                for (i in 0 until 32) {
+                    val v = s?.getOrNull((i + n * 7) % s.size) ?: (0.3f + 0.3f * sin(t * 6 + i))
+                    val a = i * PI.toFloat() / 16
+                    p.line(x + cos(a) * (r + 6), y + sin(a) * (r + 6), x + cos(a) * (r + 8 + v * 34), y + sin(a) * (r + 8 + v * 34), hsv(i / 32f), 7f)
+                }
+            }
+            else -> for (i in 0 until 14) {
+                val k = (t * 1.3f + noise(i, n)) % 1f
+                val a = noise(i, n + 3) * 2 * PI.toFloat()
+                p.circle(x + cos(a) * (r + 6 + k * 36), y + sin(a) * (r + 6 + k * 36), 6 * (1 - k) + 1, Col.alpha(Col.YELLOW, 1 - k))
+            }
+        }
+    }
+}
+
 /**
- * Sayfalar arasında gezinme. Tuval [W]×[H]: üstte sayfa alanı, altta "‹ Menü ›" çubuğu.
+ * Panelin tamamını yönetir: sayfalar, "‹ Menü ›" çubuğu, geçişler, rutin ve üstte çıkan
+ * ekranlar (arama, şarj, bildirim). Bütün koordinatlar panel koordinatıdır (976×596).
  */
-class Deck(val pages: List<Page>) {
+class Deck(val pages: List<Page>, private val persist: Boolean = true) {
     private var current: Page = pages.first()
+    private var previous: Page? = null
     private var menu = false
     private var category: String? = null
     private var menuFirst = 0
     private var active = false
 
-    val page get() = current
-    val inMenu get() = menu
-    private var enteredAt = -10_000L
-    private var touchedAt = -10_000L
+    private var enteredAt = -100_000L
+    private var touchedAt = -100_000L
+    private var shownBarAt = -100_000L
     private var transition = 0
     private var forward = true
     private var animating = false
-    val fps get() = if (animating) 60 else if (menu) 1 else current.fps
+    private var routineAt = 0
 
-    /** Seçili geçiş: 0 yok, 1 rastgele, sonrası [TRANSITIONS] sırasıyla. */
-    private fun beginTransition(env: Env) {
-        enteredAt = env.uptime()
-        val choice = env.getInt("gecis", 1).mod(TRANSITIONS.size)
-        transition = if (choice == 1) 2 + (env.uptime() % (TRANSITIONS.size - 2)).toInt() else choice
+    private var wasCharging: Boolean? = null
+    private var chargeUntil = 0L
+    private var chargeText = ""
+    private var seenNote = ""
+    private var banner: Note? = null
+    private var bannerUntil = 0L
+    private val callScreen = CallScreen()
+    private var inCall = false
+    private val chargeOverlay = ChargePage()
+
+    val page get() = current
+    val inMenu get() = menu
+    val lastTouch get() = touchedAt
+    val fps: Int get() = when {
+        animating -> 60
+        inCall -> 20
+        chargeUntil > 0 -> 30
+        else -> maxOf(if (menu) 1 else current.fps, lensFps, if (banner != null) 10 else 1)
     }
-
-    private fun drawPage(p: Painter, env: Env) {
-        val k = ((env.uptime() - enteredAt) / 450f).coerceIn(0f, 1f)
-        animating = transition != 0 && k < 1f
-        if (!animating) { current.draw(p, env); return }
-        val e = 1 - (1 - k) * (1 - k) * (1 - k)
-        val w = Page.W
-        val h = Page.H
-        val side = if (forward) 1 else -1
-        p.save()
-        when (transition) {
-            2 -> p.translate((1 - e) * w * side, 0f)
-            3 -> p.translate(0f, (1 - e) * h)
-            5 -> p.scale(0.3f + 0.7f * e, 0.3f + 0.7f * e, w / 2, h / 2)
-            6 -> p.scale(e, 1f, w / 2, h / 2)
-            7 -> { p.rotate((1 - e) * 180 * side, w / 2, h / 2); p.scale(e, e, w / 2, h / 2) }
-            11 -> p.translate(0f, -h * kotlin.math.abs(kotlin.math.cos(k * 7.85f)) * (1 - k))
-        }
-        current.draw(p, env)
-        p.restore()
-        when (transition) {
-            4 -> p.rect(0f, 0f, w, h, Col.alpha(Col.BG, 1 - k))
-            8 -> { p.rect(0f, 0f, w / 2 * (1 - e), h, env.accent); p.rect(w / 2 * (1 + e), 0f, w / 2 * (1 - e), h, env.accent) }
-            9 -> for (i in 0 until 8) p.rect(0f, i * h / 8, w, h / 8 * (1 - e), Col.BG)
-            10 -> for (x in 0 until 16) for (y in 0 until 12) if (noise(x, y) > k) p.rect(x * 40f, y * 40f, 40f, 40f, Col.BG)
-        }
+    private var lensFps = 1
+    private var lensStyle = 0
+    val needs: Set<Need> get() {
+        val page = if (menu) emptySet() else current.needs
+        return page +
+            (if (chargeUntil > 0) setOf(Need.TILT) else emptySet()) +
+            (if (lensStyle == LENS_STYLES.indexOf("Ses halkası")) setOf(Need.AUDIO) else emptySet())
     }
-
-    /** Gösteri modu: belirlenen süre dokunulmazsa sıradaki sayfaya geçer. */
-    private fun autoAdvance(env: Env) {
-        val seconds = env.getInt("oto", 0)
-        if (seconds > 0 && !menu && env.uptime() - maxOf(enteredAt, touchedAt) >= seconds * 1000L) step(1, env)
-    }
-    val needs: Set<Need> get() = if (menu) emptySet() else current.needs
-
-    private val prev = Button(0f, 492f, 180f, 68f)
-    private val home = Button(196f, 492f, 248f, 68f)
-    private val next = Button(460f, 492f, 180f, 68f)
 
     private fun enabled(env: Env): List<Page> {
         val off = env.get("kapali", "").split(',').toSet()
         return pages.filter { it.id !in off }.ifEmpty { pages }
     }
 
+    fun find(id: String) = pages.firstOrNull { it.id == id }
+
+    /** Rutin: "kimlik:saniye,..." */
+    private fun routine(env: Env): List<Pair<Page, Int>> = env.get("rutin", "").split(',').mapNotNull {
+        val page = find(it.substringBefore(':')) ?: return@mapNotNull null
+        page to (it.substringAfter(':', "10").toIntOrNull() ?: 10)
+    }
+
+    private fun routineOn(env: Env) = env.getInt("rutin.acik", 0) == 1 && routine(env).isNotEmpty()
+    private fun auto(env: Env) = routineOn(env) || env.getInt("oto", 0) > 0
+
     fun start(env: Env) {
         if (active) return
         val saved = env.get("sayfa", "")
-        current = enabled(env).firstOrNull { it.id == saved } ?: enabled(env).first()
+        current = pages.firstOrNull { it.id == saved } ?: enabled(env).first()
         active = true
+        shownBarAt = env.uptime()
         current.enter(env)
     }
 
@@ -113,10 +194,16 @@ class Deck(val pages: List<Page>) {
     }
 
     fun open(page: Page, env: Env) {
-        if (page !== current) { current.leave(env); beginTransition(env) }
+        if (page !== current) {
+            current.leave(env)
+            previous = current
+            enteredAt = env.uptime()
+            val choice = pick(env, "gecis.tur", TRANSITIONS.size - 1, 0) + 1
+            transition = if (env.getInt("gecis.acik", 1) == 1) choice else 0
+        }
         current = page
         menu = false
-        env.put("sayfa", page.id)
+        if (persist) env.put("sayfa", page.id)
         page.enter(env)
     }
 
@@ -127,34 +214,137 @@ class Deck(val pages: List<Page>) {
         open(list[Math.floorMod(i + delta, list.size)], env)
     }
 
-    fun draw(p: Painter, env: Env) {
-        pages.forEach { if (it !== current || menu) it.background(env) }
-        autoAdvance(env)
-        if (menu) { animating = false; drawMenu(p, env) } else drawPage(p, env)
-        p.rect(0f, 486f, Page.W, 80f, Col.BG)
-        if (barHidden(env)) return
-        val faint = Col.alpha(Col.WHITE, 0.10f)
-        prev.draw(p, "‹", faint, Col.WHITE, 48f)
-        next.draw(p, "›", faint, Col.WHITE, 48f)
-        home.draw(p, if (menu) "Kapat" else fit(p, current.title, 26f, 220f, true), faint, env.accent, 26f)
+    private fun autoAdvance(env: Env) {
+        if (menu || inCall || !persist) return
+        val idle = env.uptime() - maxOf(enteredAt, touchedAt)
+        if (routineOn(env)) {
+            val list = routine(env)
+            val here = list.getOrNull(routineAt)?.takeIf { it.first === current }
+            // Elle başka sayfaya geçildiyse 20 saniye sonra rutine dönülür.
+            if (here != null && idle < here.second * 1000L) return
+            if (here == null && env.uptime() - touchedAt < 20_000) return
+            routineAt = if (env.getInt("rutin.rastgele", 0) == 1) (noise((env.uptime() / 100).toInt(), 7) * 9973).toInt() % list.size
+            else if (here == null) 0 else (routineAt + 1) % list.size
+            forward = true
+            open(list[routineAt].first, env)
+            return
+        }
+        val seconds = env.getInt("oto", 0)
+        if (seconds > 0 && idle >= seconds * 1000L) step(1, env)
     }
 
-    private fun barHidden(env: Env) = !menu && current.immersive && env.uptime() - maxOf(enteredAt, touchedAt) > 4000
+    /** Şarj, bildirim ve arama gibi üstte çıkan şeyleri izler. */
+    private fun watch(env: Env) {
+        val battery = env.battery()
+        val before = wasCharging
+        if (persist && before != null && before != battery.charging && env.getInt("sarj.acik", 1) == 1) {
+            chargeText = if (battery.charging) "Şarja takıldı" else "Şarjdan çıkarıldı"
+            val seconds = if (battery.charging) env.getInt("sarj.sure", 12) else 4
+            chargeUntil = if (seconds == 0) Long.MAX_VALUE else env.uptime() + seconds * 1000L
+        }
+        if (!battery.charging && chargeUntil == Long.MAX_VALUE) chargeUntil = 0
+        wasCharging = battery.charging
+        if (chargeUntil > 0 && env.uptime() >= chargeUntil) chargeUntil = 0
+
+        val newest = env.notifications()?.firstOrNull()
+        val id = newest?.let { it.key + it.time } ?: ""
+        if (newest != null && id != seenNote) {
+            if (seenNote.isNotEmpty() && env.getInt("bildirim.acilir", 1) == 1) {
+                banner = newest
+                bannerUntil = env.uptime() + env.getInt("bildirim.sure", 6) * 1000L
+            }
+            seenNote = id
+        } else if (newest == null) seenNote = "-"
+        if (banner != null && env.uptime() >= bannerUntil) banner = null
+
+        inCall = persist && env.getInt("arama.acik", 1) == 1 && env.call() != null
+    }
+
+    private fun barVisible(env: Env): Boolean {
+        if (menu) return true
+        return when (env.getInt("kontrol", 0)) {
+            1 -> !auto(env) || env.uptime() - shownBarAt < 4000
+            2 -> false
+            // Kendiliğinden gizlenir; gösteri modunda yalnızca dokunuşla çıkar.
+            else -> env.uptime() - maxOf(shownBarAt, if (auto(env)) -100_000L else enteredAt) < env.getInt("buton.sure", 4) * 1000L
+        }
+    }
+
+    private fun barButtons(env: Env): List<Button> {
+        val x = Panel.pageX(env)
+        return listOf(Button(x, 508f, 180f, 76f), Button(x + 196, 508f, 248f, 76f), Button(x + 460, 508f, 180f, 76f))
+    }
+
+    private fun fullScreen(env: Env, page: Page) = page.full && env.getInt("tam", 1) == 1
+
+    private fun render(p: Painter, env: Env, page: Page) {
+        p.save()
+        if (fullScreen(env, page)) {
+            page.vw = Panel.W; page.vh = Panel.H
+            page.inset = if (Panel.cameraRight(env)) 0f else Panel.inset(env)
+            if (Panel.cameraRight(env)) page.vw = Panel.W - Panel.inset(env)
+            page.draw(p, env)
+        } else {
+            page.vw = Page.W; page.vh = Page.H; page.inset = 0f
+            p.translate(Panel.pageX(env), Panel.PAGE_Y)
+            p.clip(-4f, -4f, Page.W + 8, Page.H + 8)
+            page.draw(p, env)
+        }
+        p.restore()
+    }
+
+    private fun drawPages(p: Painter, env: Env) {
+        val k = ((env.uptime() - enteredAt) / env.getInt("gecis.ms", 550).coerceIn(200, 1500).toFloat()).coerceIn(0f, 1f)
+        val old = previous
+        animating = transition != 0 && old != null && k < 1f
+        if (!animating) { previous = null; render(p, env, current); return }
+        // Yumuşak giriş ve çıkış.
+        val e = if (k < 0.5f) 4 * k * k * k else 1 - (-2 * k + 2) * (-2 * k + 2) * (-2 * k + 2) / 2
+        val w = Panel.W
+        val h = Panel.H
+        val side = if (forward) 1 else -1
+        fun at(page: Page, alpha: Float = 1f, move: () -> Unit = {}) {
+            if (alpha <= 0.01f) return
+            p.save()
+            if (alpha < 0.99f) p.fade(alpha)
+            move()
+            render(p, env, page)
+            if (alpha < 0.99f) p.restore()
+            p.restore()
+        }
+        when (transition) {
+            1 -> { at(old!!) { p.translate(-e * w * side, 0f) }; at(current) { p.translate((1 - e) * w * side, 0f) } }
+            2 -> { at(old!!) { p.translate(0f, -e * h) }; at(current) { p.translate(0f, (1 - e) * h) } }
+            3 -> { at(old!!, 1 - e); at(current, e) }
+            4 -> { at(old!!, 1 - e) { p.scale(1 + e * 0.35f, 1 + e * 0.35f, w / 2, h / 2) }; at(current, e) { p.scale(0.65f + e * 0.35f, 0.65f + e * 0.35f, w / 2, h / 2) } }
+            5 -> if (e < 0.5f) at(old!!) { p.scale(1 - e * 2, 1f, w / 2, h / 2) } else at(current) { p.scale(e * 2 - 1, 1f, w / 2, h / 2) }
+            6 -> { at(old!!, 1 - e) { p.rotate(e * 90 * side, w / 2, h) }; at(current, e) { p.rotate((e - 1) * 90 * side, w / 2, h) } }
+            7 -> {
+                val closing = e < 0.5f
+                at(if (closing) old!! else current)
+                val c = if (closing) e * 2 else 2 - e * 2
+                p.rect(0f, 0f, w / 2 * c, h, env.accent); p.rect(w - w / 2 * c, 0f, w / 2 * c, h, env.accent)
+            }
+            8 -> { at(current); for (i in 0 until 9) p.rect(0f, i * h / 9, w, h / 9 * (1 - e), Col.BG) }
+            9 -> { at(current); for (x in 0 until 25) for (y in 0 until 15) if (noise(x, y) > e) p.rect(x * 40f, y * 40f, 40f, 40f, Col.BG) }
+            else -> at(current) { p.translate(0f, -h * kotlin.math.abs(cos(k * 7.85f)) * (1 - k) * (1 - k)) }
+        }
+    }
 
     private fun items(env: Env): List<String> =
         category?.let { c -> enabled(env).filter { it.category == c }.map { it.title } }
             ?: enabled(env).map { it.category }.distinct()
 
-    private fun cell(i: Int) = Button(6f + (i % 2) * 318f, 62f + (i / 2) * 104f, 310f, 94f)
+    private fun cell(env: Env, i: Int) = Button(Panel.pageX(env) + 6 + (i % 2) * 318f, 80f + (i / 2) * 104f, 310f, 94f)
 
     private fun drawMenu(p: Painter, env: Env) {
+        val x = Panel.pageX(env)
         val all = items(env)
-        p.text(category ?: "Kategoriler", Page.W / 2, 28f, 34f, Col.WHITE, bold = true)
-        if (category != null) p.text("‹ geri", 14f, 28f, 26f, env.accent, Align.LEFT)
-        if (all.size > 8) p.text("${menuFirst / 8 + 1}/${(all.size + 7) / 8} ↕", Page.W - 14, 28f, 24f, Col.GRAY, Align.RIGHT)
+        p.text(category ?: "Kategoriler", x + Page.W / 2, 44f, 34f, Col.WHITE, bold = true)
+        if (category != null) p.text("‹ geri", x + 14, 44f, 28f, env.accent, Align.LEFT)
+        if (all.size > 8) p.text("${menuFirst / 8 + 1}/${(all.size + 7) / 8} ↕", x + Page.W - 14, 44f, 26f, Col.GRAY, Align.RIGHT)
         for ((i, label) in all.drop(menuFirst).take(8).withIndex()) {
-            val b = cell(i)
-            b.draw(p, fit(p, label, 30f, 290f, true), Col.DARK, Col.WHITE, 30f)
+            cell(env, i).draw(p, fit(p, label, 30f, 290f, true), Col.DARK, Col.WHITE, 30f)
         }
     }
 
@@ -163,46 +353,128 @@ class Deck(val pages: List<Page>) {
         menuFirst = (menuFirst + delta).coerceIn(0, maxOf(0, (n - 1) / 8 * 8))
     }
 
-    fun tap(x: Float, y: Float, env: Env) {
-        val hidden = barHidden(env)
-        touchedAt = env.uptime()
-        if (y >= 486f) {
-            // Gizli çubuğa ilk dokunuş yalnızca çubuğu gösterir.
-            if (hidden) return
-            when {
-                home.hit(x, y) -> { menu = !menu; category = null; menuFirst = 0 }
-                prev.hit(x, y) -> if (menu) scrollMenu(-8, env) else step(-1, env)
-                next.hit(x, y) -> if (menu) scrollMenu(8, env) else step(1, env)
-            }
+    private fun openMenu() { menu = true; category = null; menuFirst = 0 }
+
+    private val iceBadge = Button(0f, 0f, 120f, 56f)
+    private fun badge(env: Env) = Button(Panel.pageX(env) + Page.W - 124, 10f, iceBadge.w, iceBadge.h)
+    private fun badgeVisible(env: Env) =
+        env.getInt("ice.kilit", 0) == 1 && env.isLocked() && current.id != "acil" && !menu
+
+    fun draw(p: Painter, env: Env) {
+        watch(env)
+        pages.forEach { if (it !== current || menu) it.background(env) }
+        autoAdvance(env)
+        p.rect(0f, 0f, Panel.W, Panel.H, Col.BG)
+        val x = Panel.pageX(env)
+        if (inCall) {
+            animating = false
+            p.save(); p.translate(x, Panel.PAGE_Y); callScreen.draw(p, env); p.restore()
+            drawLenses(p, env, 2)
             return
         }
-        if (!menu) { current.tap(x, y, env); return }
-        if (y < 56) { category = null; menuFirst = 0; return }
-        val all = items(env)
-        val i = (0 until 8).firstOrNull { cell(it).hit(x, y) } ?: return
-        val label = all.getOrNull(menuFirst + i) ?: return
-        val c = category
-        if (c == null) { category = label; menuFirst = 0 }
-        else open(enabled(env).first { it.category == c && it.title == label }, env)
+        val style = pick(env, "lens.sus", LENS_STYLES.size)
+        lensFps = if (style == 0) 1 else 24
+        lensStyle = style
+        val covered = !menu && fullScreen(env, current)
+        if (menu) { animating = false; drawMenu(p, env) } else drawPages(p, env)
+        if (!covered) drawLenses(p, env, style)
+
+        if (chargeUntil > 0) {
+            chargeOverlay.vw = Panel.W; chargeOverlay.vh = Panel.H
+            chargeOverlay.inset = if (Panel.cameraRight(env)) 0f else Panel.inset(env)
+            p.rect(0f, 0f, Panel.W, Panel.H, Col.BG)
+            chargeOverlay.drawCharge(p, env, chargeText)
+            return
+        }
+        banner?.let { n ->
+            p.rect(x, 12f, Page.W, 132f, 0xF22C2C2E.toInt(), 32f)
+            val icon = p.icon("app:${n.pkg}", x + 20, 40f, 76f)
+            val tx = x + if (icon) 116 else 30
+            p.text(fit(p, "${n.app} · ${n.title}", 30f, x + Page.W - 20 - tx, true), tx, 54f, 30f, env.accent, Align.LEFT, bold = true)
+            p.text(fit(p, n.text, 30f, x + Page.W - 20 - tx), tx, 104f, 30f, Col.WHITE, Align.LEFT)
+        }
+        if (badgeVisible(env)) badge(env).draw(p, "ACİL", Col.RED, Col.WHITE, 28f)
+        if (barVisible(env)) {
+            val (prev, home, next) = barButtons(env)
+            val back = if (covered) 0xB8000000.toInt() else Col.alpha(Col.WHITE, 0.12f)
+            prev.draw(p, "‹", back, Col.WHITE, 52f)
+            next.draw(p, "›", back, Col.WHITE, 52f)
+            home.draw(p, if (menu) "Kapat" else fit(p, current.title, 26f, 220f, true), back, env.accent, 26f)
+        }
+    }
+
+    fun tap(x: Float, y: Float, env: Env) {
+        val visible = barVisible(env)
+        touchedAt = env.uptime()
+        val px = x - Panel.pageX(env)
+        if (inCall) { callScreen.tap(px, y - Panel.PAGE_Y, env); return }
+        if (chargeUntil > 0) { chargeUntil = 0; return }
+        banner?.let { n ->
+            if (y < 150) {
+                banner = null
+                (find("bildirim") as? NotificationsPage)?.let { page -> open(page, env); page.show(n) }
+                return
+            }
+        }
+        if (badgeVisible(env) && badge(env).hit(x, y)) { find("acil")?.let { open(it, env) }; return }
+        val mode = env.getInt("kontrol", 0)
+        if (visible) {
+            val (prev, home, next) = barButtons(env)
+            when {
+                home.hit(x, y) -> { shownBarAt = env.uptime(); if (menu) menu = false else openMenu(); return }
+                prev.hit(x, y) -> { shownBarAt = env.uptime(); if (menu) scrollMenu(-8, env) else step(-1, env); return }
+                next.hit(x, y) -> { shownBarAt = env.uptime(); if (menu) scrollMenu(8, env) else step(1, env); return }
+            }
+        } else if (mode != 2 && !menu) {
+            // Gizli çubuk: alt kenara veya gösteri sırasında herhangi bir yere ilk dokunuş yalnızca çubuğu getirir.
+            shownBarAt = env.uptime()
+            if (y >= 490 || auto(env)) return
+        }
+        if (menu) {
+            if (y < 74) { category = null; menuFirst = 0; return }
+            val all = items(env)
+            val i = (0 until 8).firstOrNull { cell(env, it).hit(x, y) } ?: return
+            val label = all.getOrNull(menuFirst + i) ?: return
+            val c = category
+            if (c == null) { category = label; menuFirst = 0 }
+            else open(enabled(env).first { it.category == c && it.title == label }, env)
+            return
+        }
+        if (fullScreen(env, current)) current.tap(x, y, env) else current.tap(px, y - Panel.PAGE_Y, env)
     }
 
     fun longPress(x: Float, y: Float, env: Env) {
         touchedAt = env.uptime()
-        if (!menu && y < 486f) current.longPress(x, y, env)
+        if (menu || inCall) return
+        // Kamera bölgesine basılı tutmak menüyü açar.
+        val onCamera = if (Panel.cameraRight(env)) x > Panel.W - Panel.inset(env) else x < Panel.inset(env)
+        if (onCamera) { openMenu(); return }
+        if (fullScreen(env, current)) current.longPress(x, y, env)
+        else current.longPress(x - Panel.pageX(env), y - Panel.PAGE_Y, env)
     }
 
-    fun swipe(dir: Dir, env: Env) {
+    /** [x], [y] kaydırmanın başladığı nokta. */
+    fun swipe(dir: Dir, x: Float, y: Float, env: Env) {
         touchedAt = env.uptime()
+        if (inCall) return
+        chargeUntil = 0
         if (menu) {
-            if (dir == Dir.UP) scrollMenu(8, env) else if (dir == Dir.DOWN) scrollMenu(-8, env)
+            when (dir) {
+                Dir.UP -> scrollMenu(8, env)
+                Dir.DOWN -> scrollMenu(-8, env)
+                Dir.RIGHT -> if (category != null) category = null else menu = false
+                Dir.LEFT -> menu = false
+            }
             return
         }
-        if (current.usesSwipe) { current.swipe(dir, env); return }
+        // Alt kenardan veya kamera bölgesinden başlayan kaydırma her sayfada gezinir.
+        val edge = y > 490 || (if (Panel.cameraRight(env)) x > Panel.W - Panel.inset(env) else x < Panel.inset(env))
+        if (current.usesSwipe && !edge) { current.swipe(dir, env); return }
         when (dir) {
             Dir.LEFT -> step(1, env)
             Dir.RIGHT -> step(-1, env)
-            Dir.UP -> { menu = true; category = null; menuFirst = 0 }
-            Dir.DOWN -> {}
+            Dir.UP -> openMenu()
+            Dir.DOWN -> find("kontrolpaneli")?.let { open(it, env) }
         }
     }
 }

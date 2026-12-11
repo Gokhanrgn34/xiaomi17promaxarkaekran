@@ -16,6 +16,16 @@ class AwtPainter(private var g: Graphics2D) : Painter {
         g.translate(px.toDouble(), py.toDouble()); g.scale(if (sx == 0f) 0.001 else sx.toDouble(), if (sy == 0f) 0.001 else sy.toDouble()); g.translate(-px.toDouble(), -py.toDouble())
     }
     override fun rotate(degrees: Float, px: Float, py: Float) = g.rotate(Math.toRadians(degrees.toDouble()), px.toDouble(), py.toDouble())
+    override fun clip(x: Float, y: Float, w: Float, h: Float) { g.clip(Rectangle2D.Float(x, y, w, h)) }
+    override fun fade(alpha: Float) { save(); g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha.coerceIn(0f, 1f)) }
+    private var style = 0
+    override fun font(style: Int) { this.style = style }
+    override fun media(key: String, x: Float, y: Float, w: Float, h: Float, crop: Boolean): Boolean {
+        val n = key.substringAfter(':').toInt()
+        c(hsv(n * 0.17f, 0.6f, 0.7f)); g.fill(Rectangle2D.Float(x, y, w, h))
+        c(hsv(n * 0.17f + 0.5f, 0.5f, 0.9f)); g.fill(Ellipse2D.Float(x + w / 4, y + h / 4, w / 2, h / 2))
+        return true
+    }
     private fun c(color: Int) { g.color = Color(color, true) }
     private fun st(w: Float) { g.stroke = BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND) }
     override fun rect(x: Float, y: Float, w: Float, h: Float, color: Int, radius: Float, stroke: Float) {
@@ -36,7 +46,7 @@ class AwtPainter(private var g: Graphics2D) : Painter {
         for (i in 2 until points.size step 2) p.lineTo(points[i], points[i + 1])
         p.closePath(); g.fill(p)
     }
-    private fun font(size: Float, bold: Boolean) = Font("DejaVu Sans", if (bold) Font.BOLD else Font.PLAIN, 1).deriveFont(size * 0.92f)
+    private fun font(size: Float, bold: Boolean) = Font(if (style == 1) "DejaVu Serif" else if (style == 2) "DejaVu Sans Mono" else "DejaVu Sans", if (bold) Font.BOLD else Font.PLAIN, 1).deriveFont(size * 0.92f)
     override fun text(s: String, x: Float, y: Float, size: Float, color: Int, align: Align, bold: Boolean) {
         c(color); g.font = font(size, bold)
         val w = g.fontMetrics.stringWidth(s)
@@ -52,9 +62,22 @@ class FakeEnv : Env {
     override fun now() = 1_791_630_960_000L + clock
     override fun uptime() = clock
     override val accent = Col.ORANGE
-    override fun battery() = Battery(78, true, 31.5f, 4.12f)
+    var plugged = true
+    var ringing: Call? = null
+    val actions = ArrayList<String>()
+    override fun battery() = Battery(78, plugged, 31.5f, 4.12f, 67f, 23)
+    override fun call() = ringing
+    override fun navigation() = Note("Haritalar", "250 m sonra sağa dön", "Atatürk Caddesi · 12 dk (4,3 km)", now())
+    override fun weather() = Weather("İstanbul", 14.6f, 13f, 61, true, 72, 18f, listOf(Triple(61, 16f, 11f), Triple(3, 15f, 10f), Triple(0, 17f, 9f), Triple(71, 5f, 0f), Triple(95, 12f, 8f)))
+    override fun userMedia() = listOf(false, false, false)
+    override fun galleryCount() = 11
+    override fun pixels(key: String, cols: Int, rows: Int) = IntArray(cols * rows) { hsv((it % cols) / cols.toFloat(), 0.8f, 1f - (it / cols) / (rows * 1.4f)) }
+    override fun qr(text: String) = Array(25) { r -> BooleanArray(25) { c -> (r * 31 + c * 17 + r * c) % 3 == 0 } }
+    override fun apps() = (1..23).map { AppInfo("p$it", "Uygulama $it") }
+    override fun action(command: String) { actions.add(command) }
+    override fun usage() = Usage(47, 1310, 58, 9, listOf(30, 55, 20, 80, 45, 62, 47))
     override fun stats() = SystemStats(6_800_000_000, 12_000_000_000, 190_000_000_000, 512_000_000_000, 93_000_000)
-    override fun notifications() = listOf(Note("Mesajlar", "Ayşe", "Akşam görüşelim mi?", now()), Note("Takvim", "Toplantı", "15:00 proje görüşmesi", now()))
+    override fun notifications() = listOf(Note("WhatsApp", "Ayşe", "Akşam görüşelim mi?", 1_791_630_900_000L, "a", "com.whatsapp", true), Note("Takvim", "Toplantı", "15:00 proje görüşmesi", 1_791_630_800_000L, "b", "takvim"))
     override fun media() = Media("Örnek Parça", "Örnek Sanatçı", true)
     override fun mediaCommand(cmd: String) {}
     override fun tilt() = 6f to -4f
@@ -76,11 +99,14 @@ private fun render(draw: (Painter) -> Unit): BufferedImage {
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
     g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
     g.color = Color.BLACK; g.fillRect(0, 0, 976, 596)
-    // Kamera bölgesi
-    g.color = Color(28, 28, 30)
-    for (y in intArrayOf(60, 330)) { g.fillOval(50, y, 200, 200); }
-    g.translate(316, 18); g.clipRect(0, 0, 640, 560)
-    draw(AwtPainter(g)); g.dispose()
+    val painter = AwtPainter(g.create() as Graphics2D)
+    draw(painter)
+    // Kamera mercekleri
+    g.color = Color(30, 30, 34)
+    for (y in intArrayOf(160, 436)) g.fillOval(148 - 100, y - 100, 200, 200)
+    g.color = Color(70, 70, 80)
+    for (y in intArrayOf(160, 436)) g.fillOval(148 - 45, y - 45, 90, 90)
+    g.dispose()
     return img
 }
 
@@ -119,8 +145,8 @@ fun main(args: Array<String>) {
     }
     repeat(3000) {
         env.clock += 50
-        val x = r.nextFloat() * 640; val y = r.nextFloat() * 566
-        if (r.nextInt(8) == 0) deck.swipe(Dir.values()[r.nextInt(4)], env) else deck.tap(x, y, env)
+        val x = r.nextFloat() * 976; val y = r.nextFloat() * 596
+        if (r.nextInt(8) == 0) deck.swipe(Dir.values()[r.nextInt(4)], x, y, env) else deck.tap(x, y, env)
         render { deck.draw(it, env) }
     }
     // Her LED efekti, renk, stil, ışık deseni, emoji animasyonu ve geçiş en az bir kez çizilir.
@@ -135,30 +161,68 @@ fun main(args: Array<String>) {
     for (e in Led.EFFECTS.indices) for (s in 0..1) for (m in 0..1) {
         led.prefs["led.efekt"] = "$e"; led.prefs["led.stil"] = "$s"; led.prefs["led.mesaj"] = "$m"; led.prefs["led.renk"] = "${e % Led.COLORS.size}"; frames("led")
     }
-    for (i in LedLights.NAMES.indices) { led.prefs["isik.desen"] = "$i"; frames("isiklar") }
+    for (i in LedLights.NAMES.indices) { led.prefs["isik.desen"] = "$i"; led.prefs["isik.yazi"] = "${i % 2}"; frames("isiklar") }
     for (i in EmojiShow.ANIMS.indices) { led.prefs["emoji.anim"] = "$i"; frames("emoji") }
     for (i in PixelArt.ART.indices) { led.prefs["piksel.no"] = "$i"; frames("piksel") }
-    for (i in TRANSITIONS.indices) { led.prefs["gecis"] = "$i"; frames("dijital") }
+    for (i in 0 until TRANSITIONS.size - 1) { led.prefs["gecis.tur"] = "$i"; frames("dijital") }
+    for (i in Charge.STYLES.indices) { led.prefs["sarj.stil"] = "$i"; frames("sarj") }
+    for (i in MusicShow.STYLES.indices) { led.prefs["muzik.stil"] = "$i"; frames("ekolayzer") }
+    for (i in 0..5) { led.prefs["bak.sahne"] = "$i"; frames("bakburaya") }
+    for (i in 0..6) { led.prefs["hava.onizle"] = "$i"; frames("hava") }
+    for (i in LENS_STYLES.indices) { led.prefs["lens.sus"] = "$i"; frames("dijital") }
+    for (tam in 0..1) for (side in 0..1) { led.prefs["tam"] = "$tam"; led.prefs["kamera.sag"] = "$side"; for (id in listOf("led", "isiklar", "hava", "sarj", "slayt", "matrix", "fener")) frames(id) }
+    led.prefs["tam"] = "1"; led.prefs["kamera.sag"] = "0"
+    // Seçim: sırayla ve rastgele yalnızca işaretlenenlerden seçer.
+    led.prefs["x.sec"] = "2,5"; led.prefs["x.mod"] = "1"
+    check((0..9).map { led.clock += 6000; pick(led, "x", 9) }.toSet() == setOf(2, 5), "sırayla seçim")
+    led.prefs["x.mod"] = "2"
+    check((0..40).map { led.clock += 6000; pick(led, "x", 9) }.toSet() == setOf(2, 5), "rastgele seçim")
+    // Rutin: süresi dolan sayfa sıradakine geçer.
+    led.prefs["rutin"] = "pil:5,analog:5"; led.prefs["rutin.acik"] = "1"
+    val rd = Deck(allPages()); rd.start(led)
+    led.clock += 30_000; render { rd.draw(it, led) }
+    check(rd.page.id == "pil", "rutin başlar")
+    led.clock += 6000; render { rd.draw(it, led) }
+    check(rd.page.id == "analog", "rutin ilerler")
+    led.prefs["rutin.acik"] = "0"
+    // Arama ekranı ve şarj uyarısı
+    led.ringing = Call("c", "Annem", "Telefon", true); render { rd.draw(it, led) }; rd.tap(Panel.pageX(led) + 480, 430f, led); led.ringing = null
+    led.plugged = false; render { rd.draw(it, led) }; led.plugged = true; render { rd.draw(it, led) }
+    // Bildirime yanıt akışı
+    val note = NotificationsPage(); note.enter(led); note.tap(100f, 60f, led); note.tap(560f, 260f, led); render { note.draw(it, led) }
+    for (key in 0 until 60) note.tap(r.nextFloat() * 640, 160f + r.nextFloat() * 300, led)
     check("ABCÇĞİÖŞÜ0123456789!?.,:-+'%/*♥()#".all { PixelFont.glyph(it)?.length == 45 }, "piksel yazı tipi eksiksiz")
     check(PixelArt.ART.all { art -> art.frames.map { it.split('/').size }.toSet().size == 1 && art.frames.all { f -> f.split('/').all { it.length == 11 } } }, "piksel kareleri aynı boyda")
     check(graphemes("a❤️👨‍👩‍👧").size == 3, "emoji bölünmemeli")
 
     // LED örnek sayfası
     val demo = FakeEnv()
-    demo.prefs["gecis"] = "0"; demo.prefs["led.yazi"] = "GÜNAYDIN ŞAHİN"
+    demo.prefs["gecis.acik"] = "0"; demo.prefs["led.yazi"] = "GÜNAYDIN ŞAHİN"
     val dd = Deck(allPages()); dd.start(demo)
     val samples = ArrayList<BufferedImage>()
     fun shot(id: String, set: Map<String, String>, ms: Long) {
         demo.prefs.putAll(set)
         dd.open(dd.pages.first { it.id == "pil" }, demo); dd.open(dd.pages.first { it.id == id }, demo)
         demo.clock += ms
+        demo.prefs["sarj.acik"] = "0"
         samples.add(render { dd.draw(it, demo) })
     }
     shot("led", mapOf("led.efekt" to "4", "led.stil" to "1", "led.renk" to "9"), 2100)
-    shot("led", mapOf("led.efekt" to "7", "led.renk" to "10"), 2100)
-    shot("led", mapOf("led.efekt" to "0", "led.renk" to "0"), 2100)
-    for (i in listOf(0, 4, 5, 7, 11, 12, 18, 3, 8)) shot("isiklar", mapOf("isik.desen" to "$i"), 2500)
-    for (i in 0..3) shot("piksel", mapOf("piksel.no" to "$i"), 100)
+    shot("hava", mapOf("hava.onizle" to "-1"), 2100)
+    shot("sarj", mapOf("sarj.stil" to "1"), 2500)
+    shot("sarj", mapOf("sarj.stil" to "29"), 2500)
+    shot("ekolayzer", mapOf("muzik.stil" to "2"), 2500)
+    shot("bakburaya", mapOf("bak.sahne" to "1"), 2500)
+    shot("bakburaya", mapOf("bak.sahne" to "2"), 2500)
+    shot("kontrolpaneli", mapOf(), 100)
+    shot("launcher", mapOf(), 100)
+    shot("bildirim", mapOf(), 100)
+    shot("tetris", mapOf(), 100)
+    shot("dijital", mapOf("lens.sus" to "3"), 100)
+    shot("analog", mapOf("lens.sus" to "4"), 100)
+    shot("qr", mapOf("lens.sus" to "0", "qr.instagram" to "ornek"), 100)
+    shot("isiklar", mapOf("isik.desen" to "5", "isik.yazi" to "1"), 2500)
+    shot("ledfoto", mapOf(), 100)
     val ledSheet = BufferedImage(4 * 400, 4 * 250, BufferedImage.TYPE_INT_RGB)
     val lg = ledSheet.createGraphics()
     lg.color = Color(60, 60, 66); lg.fillRect(0, 0, ledSheet.width, ledSheet.height)
@@ -168,12 +232,14 @@ fun main(args: Array<String>) {
 
     // Temiz önizlemeler
     val clean = FakeEnv()
+    clean.prefs["gecis.acik"] = "0"; clean.prefs["sarj.acik"] = "0"; clean.prefs["kontrol"] = "1"
+    clean.prefs["qr.instagram"] = "ornek"; clean.prefs["ice.ad"] = "Ad Soyad"; clean.prefs["ice.kan"] = "0 Rh+"; clean.prefs["ice.tel"] = "05xx xxx xx xx"
     val shown = allPages()
     val d = Deck(shown)
     d.start(clean)
     val images = shown.map { page ->
         d.open(page, clean)
-        if (page.id in listOf("yilan", "kus", "tugla", "kure", "soz", "karar", "zar", "havai", "rastgele")) page.tap(320f, 240f, clean)
+        if (page.id in listOf("yilan", "kus", "tugla", "kure", "soz", "karar", "zar", "havai", "rastgele", "tetris", "pong", "kostebek", "araba", "labirent", "uzay", "matematik")) page.tap(320f, 240f, clean)
         repeat(30) { clean.clock += 45; render { d.draw(it, clean) } }
         page.id to render { d.draw(it, clean) }
     }
