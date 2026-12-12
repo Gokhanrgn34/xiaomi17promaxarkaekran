@@ -202,24 +202,20 @@ object Rear {
             if (component == null) { say("Başlatma bilgisi bulunamadı: $pkg"); return@execute }
             val id = displayId(app)
             val name = component.flattenToString()
-            // Eskiden çalışan yöntem: uygulamayı başlat, görevini bulup arka ekrana taşı.
-            fun find() = tasks().filter { it.component.startsWith("$pkg/") }
-            fun moveTo(t: Task): String? {
-                if (t.display == id) return t.id
-                return if (exec("am", "display", "move-stack", t.id, id.toString()) != null) t.id else null
-            }
-            var task: String? = find().firstOrNull()?.let { moveTo(it) }
-            if (task == null) {
-                if (exec("am", "start", "-n", name) == null) {
-                    // Bazı uygulamalar görev dışı başlatılamaz; doğrudan arka ekranda dene.
-                    exec("am", "start", "--display", id.toString(), "-n", name)
-                }
-                for (attempt in 0..7) {
-                    Thread.sleep(450)
-                    task = find().firstOrNull()?.let { moveTo(it) }
-                    if (task != null) break
+            applyDensity(app)
+            // Önce doğrudan arka ekranda tam ekran başlatılır.
+            val started = exec("am", "start", "--display", id.toString(), "--windowingMode", "1", "-n", name)
+                ?: exec("am", "start", "--display", id.toString(), "-n", name)
+            var task: String? = null
+            if (started != null) {
+                Thread.sleep(600)
+                val found = tasks().filter { it.component.startsWith("$pkg/") }
+                val onRear = found.firstOrNull { it.display == id }
+                task = onRear?.id ?: found.firstOrNull()?.let { t ->
+                    if (exec("am", "display", "move-stack", t.id, id.toString()) != null) t.id else null
                 }
             }
+            if (task == null) task = startAndMove(name, "$pkg/", id)
             lentPkg = pkg
             if (task == null) { openingUntil = 0; say("Açılamadı: $lastError", 7000) } else lend(app, task)
         }
