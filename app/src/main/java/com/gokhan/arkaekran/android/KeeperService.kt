@@ -98,7 +98,7 @@ class KeeperService : Service(), SensorEventListener {
         if (env.get("acik", "0") == "1" && !Rear.sleeping) Rear.wake(this)
         if (!Rear.sleeping && Rear.isLit(this)) Stats.tick(env, BEAT)
         schedule()
-        watchFlat(env.getInt("duz.kapat", 1) == 1)
+        watchFlat(env.getInt("duz.kapat", 0) == 1)
         watchLight(env.get("parlaklik.oto", "0") == "1")
         if (Rear.lentTask != null) RearControls.dim(this)
     }

@@ -310,7 +310,7 @@ class MainActivity : Activity() {
         column.choice("Davranış", "kapali.mod", 0, listOf("Bir şey yapma", "Arka ekranı aç", "Arka ekranı kapat"))
         column.picker("Açıksa ne kadar kalsın", "kapali.sure", listOf(0, 10, 30, 60, 300, 900), { time(it, "Süresiz") }, 0)
         column.title("Sensör", 17f)
-        column.toggle("Telefon düz konunca (arka ekran masaya bakınca) kapat, kaldırınca aç. Müzik veya bildirim gelse de açılmaz", "duz.kapat", "1")
+        column.toggle("Telefon düz konunca (arka ekran masaya bakınca) kapat, kaldırınca aç. Müzik veya bildirim gelse de açılmaz", "duz.kapat", "0")
         column.title("Saat planı (SS:DD, boşsa kapalı)", 17f)
         column.field("Her gün şu saatte aç", "plan.ac", "")
         column.field("Her gün şu saatte kapat", "plan.kapa", "")

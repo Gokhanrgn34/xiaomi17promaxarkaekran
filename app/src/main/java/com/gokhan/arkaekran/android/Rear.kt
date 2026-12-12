@@ -221,7 +221,14 @@ object Rear {
             val id = displayId(app)
             val name = component.flattenToString()
             log = ""
-            note("hedef ekran=$id uygulama=$pkg")
+            val state = app.getSystemService(DisplayManager::class.java).getDisplay(id)?.state
+            note("hedef ekran=$id durum=$state uyuyor=$sleeping uygulama=$pkg")
+            // Arka ekran kapalıysa sistem uygulamayı ön ekrana yollar; önce uyandır.
+            if (state != Display.STATE_ON || sleeping) {
+                sleeping = false
+                exec("input", "-d", id.toString(), "keyevent", "KEYCODE_WAKEUP")
+                Thread.sleep(500)
+            }
             var task: String? = null
             fun onRear() = tasks().filter { it.component.startsWith("$pkg/") && (it.display == id || it.display == -1) }.firstOrNull()?.id
             // 1) Arka ekranda çalışan kendi penceremizden, hedef ekran belirterek başlat (en güvenilir yol).
@@ -365,7 +372,7 @@ object Rear {
     /** "Kapalı" durumdan çıkar ve ekranı yakar. Arka ekran masaya bakıyorsa (ve seçenek açıksa) hiçbir şey yakmaz. */
     fun wakeUp(context: Context) {
         val env = (context.applicationContext as App).env
-        if (facingTable && env.get("duz.kapat", "1") == "1") {
+        if (facingTable && env.get("duz.kapat", "0") == "1") {
             sleeping = true
             RearActivity.current?.get()?.refresh()
             return
