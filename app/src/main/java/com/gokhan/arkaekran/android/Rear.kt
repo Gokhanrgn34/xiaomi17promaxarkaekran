@@ -56,6 +56,11 @@ object Rear {
     }.getOrDefault(false)
 
     fun displayId(context: Context): Int {
+        // Paneli şu an gerçekten gösteren ekran en güvenilir kaynaktır.
+        RearActivity.current?.get()?.let { a ->
+            val d = runCatching { a.display?.displayId }.getOrNull()
+            if (d != null && d != Display.DEFAULT_DISPLAY) return d
+        }
         val others = context.getSystemService(DisplayManager::class.java).displays
             .filter { it.displayId != Display.DEFAULT_DISPLAY }
         val panel = others.firstOrNull {
@@ -222,6 +227,7 @@ object Rear {
             val name = component.flattenToString()
             log = ""
             val state = app.getSystemService(DisplayManager::class.java).getDisplay(id)?.state
+            note("ekranlar: " + app.getSystemService(DisplayManager::class.java).displays.joinToString { "${it.displayId}=${it.name} ${it.mode.physicalWidth}x${it.mode.physicalHeight} d${it.state}" })
             note("hedef ekran=$id durum=$state uyuyor=$sleeping uygulama=$pkg")
             // Arka ekran kapalıysa sistem uygulamayı ön ekrana yollar; önce uyandır.
             if (state != Display.STATE_ON || sleeping) {
