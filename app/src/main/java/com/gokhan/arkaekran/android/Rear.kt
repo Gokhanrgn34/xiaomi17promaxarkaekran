@@ -45,6 +45,8 @@ object Rear {
     @Volatile var lentPkg: String? = null
     /** Arka ekrana taşınan başka uygulamanın görevi. */
     @Volatile var lentTask: String? = null
+    /** Uygulama açılırken panelin üstüne tekrar çıkmaması için. */
+    @Volatile var openingUntil = 0L
 
     fun ready(): Boolean = runCatching {
         Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
@@ -105,6 +107,7 @@ object Rear {
 
     /** Pencereyi arka ekrana açar. [quiet] ise hata mesajı göstermez (otomatik geri getirme). */
     fun show(context: Context, quiet: Boolean = false) {
+        if (quiet && SystemClock.elapsedRealtime() < openingUntil) return
         val app = context.applicationContext
         val id = displayId(app)
         val component = "${app.packageName}/${RearActivity::class.java.name}"
@@ -193,8 +196,9 @@ object Rear {
     fun openApp(context: Context, pkg: String) {
         val app = context.applicationContext
         val component = app.packageManager.getLaunchIntentForPackage(pkg)?.component
+        openingUntil = SystemClock.elapsedRealtime() + 12_000
         shell.execute {
-            if (!ready()) { say("Shizuku çalışmıyor veya izin yok"); return@execute }
+            if (!ready()) { openingUntil = 0; say("Shizuku çalışmıyor veya izin yok"); return@execute }
             if (component == null) { say("Başlatma bilgisi bulunamadı: $pkg"); return@execute }
             val id = displayId(app)
             applyDensity(app)
@@ -218,7 +222,7 @@ object Rear {
             // Başlatma komutu hata vermediyse görev numarası okunamasa da düğmeler ve geri çekme çalışsın.
             if (task == null && started != null) task = "-1"
             lentPkg = pkg
-            if (task == null) say("Açılamadı: $lastError", 7000) else lend(app, task)
+            if (task == null) { openingUntil = 0; say("Açılamadı: $lastError", 7000) } else lend(app, task)
         }
     }
 

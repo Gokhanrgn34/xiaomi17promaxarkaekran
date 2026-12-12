@@ -77,7 +77,7 @@ class KeeperService : Service(), SensorEventListener {
 
     private fun tick() {
         val window = RearActivity.current?.get()
-        if (Rear.lentTask == null) {
+        if (Rear.lentTask == null && SystemClock.elapsedRealtime() > Rear.openingUntil) {
             val covered = window != null && !window.showing && !RearActivity.cameraOpen && !Rear.sleeping && Rear.isLit(this)
             if (window == null || !window.onRear || covered) {
                 // Art arda başarısız olursa seyrekleşir.
@@ -90,6 +90,9 @@ class KeeperService : Service(), SensorEventListener {
         // Boşta kalma süresi dolunca kapat.
         val limit = env.getInt("ekran.sure", 0)
         val deck = (application as App).deck
+        val before = deck.page.id
+        runCatching { deck.poll(env) }
+        if (before != deck.page.id && deck.page.id == "ekolayzer" && Rear.sleeping) Rear.wakeUp(this)
         val idle = SystemClock.elapsedRealtime() - maxOf(deck.lastTouch, Rear.wokeAt)
         if (limit > 0 && idle > limit * 1000L && !Rear.sleeping && Rear.lentTask == null && env.call() == null) Rear.sleep()
         if (env.get("acik", "0") == "1" && !Rear.sleeping) Rear.wake(this)

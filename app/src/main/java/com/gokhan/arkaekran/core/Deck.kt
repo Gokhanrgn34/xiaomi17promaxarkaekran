@@ -237,6 +237,9 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
     }
 
     /** Şarj, bildirim ve arama gibi üstte çıkan şeyleri izler. */
+    /** Çizim olmasa da (arka ekran kapalıyken) müzik başlangıcını yakalamak için. */
+    fun poll(env: Env) = watch(env)
+
     private fun watch(env: Env) {
         val battery = env.battery()
         val before = wasCharging
@@ -263,7 +266,7 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
         inCall = persist && env.getInt("arama.acik", 1) == 1 && env.call() != null
 
         // Müzik başlayınca ışık gösterisine geç, bitince eski sayfaya dön.
-        if (persist && env.getInt("muzik.oto", 0) == 1 && env.uptime() - mediaCheck > 1000) {
+        if (persist && env.getInt("muzik.oto", 1) == 1 && env.uptime() - mediaCheck > 1000) {
             mediaCheck = env.uptime()
             val playing = env.media()?.playing == true
             if (playing && !wasPlaying && current.id != "ekolayzer" && !inCall) {

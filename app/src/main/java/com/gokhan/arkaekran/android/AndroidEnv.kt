@@ -143,8 +143,12 @@ class AndroidEnv(private val context: Context) : Env, SensorEventListener, Locat
     }.getOrNull()
 
     override fun media(): Media? {
-        val c = controller() ?: return null
-        val meta = c.metadata ?: return null
+        val c = controller()
+        val meta = c?.metadata
+        if (c == null || meta == null) {
+            val on = runCatching { context.getSystemService(AudioManager::class.java).isMusicActive }.getOrDefault(false)
+            return if (on) Media("Müzik", "", true) else null
+        }
         return Media(
             meta.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "Bilinmeyen parça",
             meta.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "",

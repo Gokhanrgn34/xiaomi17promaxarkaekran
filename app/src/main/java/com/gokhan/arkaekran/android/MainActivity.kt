@@ -372,7 +372,7 @@ class MainActivity : Activity() {
         column.button("Ses analizi izni (mikrofon izni olarak sorulur; kayıt yapılmaz)") { ask(Manifest.permission.RECORD_AUDIO) }
         column.multi("Gösteri türü", "muzik.stil", MusicShow.STYLES, 0)
         column.toggle("Parça adını göster", "muzik.bilgi", "1")
-        column.toggle("Müzik çalınca ışık gösterisi kendiliğinden açılsın (bitince eski sayfaya dön)", "muzik.oto", "0")
+        column.toggle("Müzik çalınca ışık gösterisi kendiliğinden açılsın (bitince eski sayfaya dön)", "muzik.oto", "1")
         column.title("Hava durumu", 17f)
         column.field("Şehir", "hava.sehir", "İstanbul")
         column.choice("Hava animasyon teması", "hava.tema", 0, com.gokhan.arkaekran.core.WeatherPage.THEMES)
