@@ -201,7 +201,7 @@ class MiniLauncher : Page("launcher", "Mini Başlatıcı", "Telefon") {
     }
 
     override fun tap(x: Float, y: Float, env: Env) {
-        if (abs(velocity) > 40f) { velocity = 0f; return }
+        if (abs(velocity) > 250f) { velocity = 0f; return }
         val apps = list(env)
         val m = mode(env)
         setup(env, m)
@@ -224,7 +224,10 @@ class MiniLauncher : Page("launcher", "Mini Başlatıcı", "Telefon") {
     }
 
     override fun fling(vx: Float, vy: Float, env: Env) {
-        velocity = when (mode(env)) { 2 -> vx; 3 -> -vx; else -> -vy }.coerceIn(-6000f, 6000f)
+        val v = when (mode(env)) { 2 -> vx; 3 -> -vx; else -> -vy }
+        // Parmak titremesinden doğan küçük hızlar fırlatma sayılmaz.
+        if (abs(v) < 500f) { velocity = 0f; return }
+        velocity = v.coerceIn(-6000f, 6000f)
         if (offset < 0f || offset > maxOffset) velocity = 0f
         lastAt = env.uptime()
     }

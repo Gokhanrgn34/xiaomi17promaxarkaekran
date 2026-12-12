@@ -78,6 +78,8 @@ class PanelView(context: Context, private val deck: Deck, private val simulate: 
         override fun onFling(first: MotionEvent?, last: MotionEvent, vx: Float, vy: Float): Boolean {
             val a = first ?: return false
             if (dragging) {
+                val moved = Math.hypot((last.x - a.x).toDouble(), (last.y - a.y).toDouble()) / scale
+                if (moved < 40) return false
                 deck.fling(lx(a.x), ly(a.y), vx / scale, vy / scale, env)
                 invalidate()
                 return true

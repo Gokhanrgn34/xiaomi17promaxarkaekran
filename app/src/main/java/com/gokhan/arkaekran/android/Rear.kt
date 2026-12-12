@@ -205,16 +205,20 @@ object Rear {
                 ?: exec("am", "start", "--display", id.toString(), "-n", name)
             var task: String? = null
             if (started != null) {
-                Thread.sleep(600)
-                val found = tasks().filter { it.component.startsWith("$pkg/") }
-                val onRear = found.firstOrNull { it.display == id }
-                task = onRear?.id ?: found.firstOrNull()?.let { t ->
-                    if (exec("am", "display", "move-stack", t.id, id.toString()) != null) t.id else null
+                for (attempt in 0..1) {
+                    Thread.sleep(600)
+                    val found = tasks().filter { it.component.startsWith("$pkg/") }
+                    val onRear = found.firstOrNull { it.display == id }
+                    task = onRear?.id ?: found.firstOrNull()?.let { t ->
+                        if (exec("am", "display", "move-stack", t.id, id.toString()) != null) t.id else null
+                    }
+                    if (task != null) break
                 }
             }
-            // Uygulama açıldı ama görev numarası okunamadıysa da düğmeler ve geri çekme çalışsın.
-            if (task == null && started != null) task = "-1"
+            // Görev bulunamadıysa uygulamayı ön ekranda açıp arkaya taşımayı dene (eski yöntem).
             if (task == null) task = startAndMove(name, "$pkg/", id)
+            // O da olmadıysa ama başlatma komutu hata vermediyse düğmeler ve geri çekme yine çalışsın.
+            if (task == null && started != null) task = "-1"
             lentPkg = pkg
             if (task == null) say("Açılamadı: $lastError", 7000) else { notice = ""; lend(app, task) }
         }
