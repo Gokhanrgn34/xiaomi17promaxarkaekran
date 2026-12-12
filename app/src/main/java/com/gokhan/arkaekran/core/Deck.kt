@@ -8,7 +8,7 @@ import kotlin.math.sin
 fun allPages(): List<Page> = listOf(
     LedStudio(), LedLights(), EmojiShow(), PixelArt(), LedPhoto(),
     DigitalClock(), AnalogClock(), GiantClock(), WordClock(), BinaryClock(), WorldClock(), CalendarPage(), YearProgress(), DayCounter(),
-    NotificationsPage(), MiniLauncher(), PhoneControls(), RearBrightness(), NavigationPage(), MediaPage(), CameraPage(),
+    NotificationsPage(), PhoneControls(), RearBrightness(), NavigationPage(), MediaPage(), CameraPage(),
     ChargePage(), BatteryPage(), UsagePage(), SystemPage(),
     WeatherPage(), MusicShow(), AttentionPage(),
     Slideshow(), GalleryPage(),

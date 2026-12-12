@@ -28,7 +28,7 @@ class PanelWidget : AppWidgetProvider() {
         val views = RemoteViews(context.packageName, R.layout.widget)
         val buttons = listOf(
             R.id.w_toggle to "ac-kapat", R.id.w_mirror to "ayna", R.id.w_led to "sayfa:led",
-            R.id.w_black to "karart", R.id.w_weather to "sayfa:hava", R.id.w_apps to "sayfa:launcher",
+            R.id.w_black to "karart", R.id.w_weather to "sayfa:hava",
         )
         for ((i, pair) in buttons.withIndex()) {
             val intent = Intent(context, ActionActivity::class.java).setAction(pair.second).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
