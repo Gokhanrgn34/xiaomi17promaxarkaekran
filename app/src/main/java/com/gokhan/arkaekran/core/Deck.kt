@@ -142,6 +142,9 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
     private var bannerUntil = 0L
     private val callScreen = CallScreen()
     private var inCall = false
+    private var musicFrom: String? = null
+    private var wasPlaying = false
+    private var mediaCheck = 0L
     private val chargeOverlay = ChargePage()
 
     val page get() = current
@@ -215,7 +218,7 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
     }
 
     private fun autoAdvance(env: Env) {
-        if (menu || inCall || !persist) return
+        if (menu || inCall || !persist || musicFrom != null) return
         val idle = env.uptime() - maxOf(enteredAt, touchedAt)
         if (routineOn(env)) {
             val list = routine(env)
@@ -258,6 +261,21 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
         if (banner != null && env.uptime() >= bannerUntil) banner = null
 
         inCall = persist && env.getInt("arama.acik", 1) == 1 && env.call() != null
+
+        // Müzik başlayınca ışık gösterisine geç, bitince eski sayfaya dön.
+        if (persist && env.getInt("muzik.oto", 0) == 1 && env.uptime() - mediaCheck > 1000) {
+            mediaCheck = env.uptime()
+            val playing = env.media()?.playing == true
+            if (playing && !wasPlaying && current.id != "ekolayzer" && !inCall) {
+                musicFrom = current.id
+                find("ekolayzer")?.let { open(it, env) }
+            } else if (!playing && wasPlaying) {
+                val back = musicFrom
+                musicFrom = null
+                if (back != null && current.id == "ekolayzer") find(back)?.let { open(it, env) }
+            }
+            wasPlaying = playing
+        }
     }
 
     private fun barVisible(env: Env): Boolean {

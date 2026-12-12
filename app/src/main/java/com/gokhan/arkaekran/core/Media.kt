@@ -113,10 +113,13 @@ class GalleryPage : Page("galeri", "Galeri", "Medya") {
 class LedPhoto : Page("ledfoto", "LED Fotoğraf", "LED") {
     override val fps get() = 10
     override val full get() = true
+    override val alwaysFull get() = true
     override val usesSwipe get() = true
     private var index = 0
     private var changedAt = 0L
     private var infoUntil = 0L
+
+    override fun pinch(out: Boolean, env: Env) { env.putInt("ledfoto.alan", if (out) 1 else 0); env.vibrate(20) }
 
     override fun tap(x: Float, y: Float, env: Env) {
         env.putInt("ledfoto.piksel", (env.getInt("ledfoto.piksel", 2) + 1).mod(SIZES.size + 1))
@@ -126,7 +129,9 @@ class LedPhoto : Page("ledfoto", "LED Fotoğraf", "LED") {
 
     override fun draw(p: Painter, env: Env) {
         val images = env.userMedia().withIndex().filter { !it.value }.map { it.index }
-        val cx = inset + (vw - inset) / 2
+        // Alan: 1 bütün ekran (varsayılan), 0 kameralardan sonrası.
+        val left = if (env.getInt("ledfoto.alan", 1) == 1) 0f else inset
+        val cx = left + (vw - left) / 2
         if (images.isEmpty()) {
             p.text("Önce telefondan resim ekle", cx, vh / 2, 34f, Col.WHITE)
             return
@@ -135,12 +140,12 @@ class LedPhoto : Page("ledfoto", "LED Fotoğraf", "LED") {
         val choice = env.getInt("ledfoto.piksel", 2).mod(SIZES.size + 1)
         // Son seçenek "otomatik": çözünürlük kendiliğinden gidip gelir.
         val cols = if (choice < SIZES.size) SIZES[choice] else SIZES[((env.uptime() / 1500) % SIZES.size).toInt()]
-        val area = vw - inset
+        val area = vw - left
         val cell = area / cols
-        val rows = (vh / cell).toInt()
+        val rows = Math.ceil((vh / cell).toDouble()).toInt()
         val data = env.pixels("u:${images[index.mod(images.size)]}", cols, rows)
         if (data != null) for (r in 0 until rows) for (c in 0 until cols) {
-            p.circle(inset + (c + 0.5f) * cell, (r + 0.5f) * cell, cell * 0.45f, data[r * cols + c])
+            p.circle(left + (c + 0.5f) * cell, (r + 0.5f) * cell, cell * 0.45f, data[r * cols + c])
         }
         if (env.uptime() < infoUntil) {
             p.rect(cx - 180, 16f, 360f, 54f, Col.alpha(Col.BG, 0.85f), 27f)

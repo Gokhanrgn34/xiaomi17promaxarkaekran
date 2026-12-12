@@ -23,6 +23,11 @@ object Rear {
 
     /** Arka ekran "kapalı": siyah çizilir, ekranın sönmesine izin verilir. Dokununca açılır. */
     @Volatile var sleeping = false
+    /** Etkin parlaklık (%10–100): otomatikse ışık sensöründen, değilse ayardan. */
+    fun brightness(env: com.gokhan.arkaekran.core.Env): Int =
+        if (env.get("parlaklik.oto", "0") == "1") env.get("parlaklik.oto.deger", "70").toIntOrNull()?.coerceIn(10, 100) ?: 70
+        else env.get("parlaklik", "100").toIntOrNull()?.coerceIn(10, 100) ?: 100
+
     /** En son uyandırılma anı; boşta kalma süresi buradan da sayılır. */
     @Volatile var wokeAt = 0L
     /** Arka ekrana taşınan başka uygulamanın görevi. */
@@ -237,6 +242,26 @@ object Rear {
     }
 
     fun back(context: Context) = command(context, "input", "-d", displayId(context).toString(), "keyevent", "KEYCODE_BACK")
+
+    /** Ön ekran açılıp kapandıktan sonra arka ekrandaki uygulamayı yeniden öne alır ve uyandırır. */
+    fun recover(context: Context) {
+        val app = context.applicationContext
+        val task = lentTask ?: return
+        val id = displayId(app)
+        shell.execute {
+            exec("input", "-d", id.toString(), "keyevent", "KEYCODE_WAKEUP")
+            val here = tasks().firstOrNull { it.id == task }
+            if (here == null) {
+                lentTask = null
+                main.post { RearControls.hide() }
+                restoreDensity(app)
+            } else {
+                // Görev başka ekrana kaymışsa veya arkaya düşmüşse yeniden arka ekrana alınır.
+                exec("am", "display", "move-stack", task, id.toString())
+                main.post { RearControls.show(app) }
+            }
+        }
+    }
 
     /** Sağdan kısa çekme: bir önceki ekran. Uygulama tamamen kapandıysa ana menüye geçer. */
     fun backOrHome(context: Context) {

@@ -163,6 +163,8 @@ class MainActivity : Activity() {
         column.slider("Düğmeler kaç saniyede gizlensin", "buton.sure", 4, 2, 15, "sn")
         column.title("Kaydırma: sağ-sol sayfa, yukarı menü, aşağı kontrol paneli. Kamera bölgesine basılı tutmak menüyü açar.", 13f)
         column.slider("Arka ekran parlaklığı", "parlaklik", 100, 10, 100, "%")
+        column.toggle("Otomatik parlaklık (ortam ışığına göre, elle ayarın yerine geçer)", "parlaklik.oto", "0")
+        column.title("Parlaklık, arka ekranda açtığın uygulamalara da uygulanır (ekran karartılarak). Otomatik için “Arka ekrana gönder” açık olmalı.", 13f)
         column.title("Tema", 17f)
         val colors = listOf("Turuncu", "Mavi", "Yeşil", "Mor", "Pembe", "Camgöbeği", "Sarı", "Beyaz")
         column.choice("Tema rengi", "renk", 0, colors)
@@ -212,6 +214,7 @@ class MainActivity : Activity() {
         column.multi("Emoji animasyonu", "emoji.anim", EmojiShow.ANIMS, 0)
         column.button("Emojileri göster") { run("sayfa:emoji") }
         column.button("Piksel animasyonları göster") { run("sayfa:piksel") }
+        column.choice("LED fotoğraf alanı (arka ekranda iki parmakla da değişir)", "ledfoto.alan", 1, listOf("Kameralardan sonrası", "Bütün ekran"))
         column.choice("LED fotoğraf çözünürlüğü", "ledfoto.piksel", 2, listOf("16 sütun", "24 sütun", "32 sütun", "48 sütun", "64 sütun", "Otomatik"))
         column.button("Eklediğim resimleri LED olarak göster") { run("sayfa:ledfoto") }
         preview.invalidate()
@@ -330,6 +333,7 @@ class MainActivity : Activity() {
         column.button("Ses analizi izni (mikrofon izni olarak sorulur; kayıt yapılmaz)") { ask(Manifest.permission.RECORD_AUDIO) }
         column.multi("Gösteri türü", "muzik.stil", MusicShow.STYLES, 0)
         column.toggle("Parça adını göster", "muzik.bilgi", "1")
+        column.toggle("Müzik çalınca ışık gösterisi kendiliğinden açılsın (bitince eski sayfaya dön)", "muzik.oto", "0")
         column.title("Hava durumu", 17f)
         column.field("Şehir", "hava.sehir", "İstanbul")
         column.button("Hava durumunu yenile") {

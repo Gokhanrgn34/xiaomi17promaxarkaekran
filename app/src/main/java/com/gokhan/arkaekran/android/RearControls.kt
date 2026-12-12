@@ -16,6 +16,7 @@ object RearControls {
     private var view: LinearLayout? = null
     private var manager: WindowManager? = null
     private var edgeView: android.view.View? = null
+    private var dimView: android.view.View? = null
 
     fun show(context: Context) {
         hide()
@@ -27,6 +28,20 @@ object RearControls {
             val display = context.getSystemService(DisplayManager::class.java).getDisplay(Rear.displayId(context)) ?: return
             val window = context.createDisplayContext(display)
                 .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+            // Başka uygulamalar açıkken de arka ekran parlaklığı ayarı geçerli olsun diye karartma katmanı.
+            val shade = android.view.View(window)
+            shade.setBackgroundColor(Color.BLACK)
+            shade.alpha = 0f
+            val shadeParams = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT,
+            )
+            window.getSystemService(WindowManager::class.java).addView(shade, shadeParams)
+            dimView = shade
+            dim(context)
             val row = LinearLayout(window)
             fun button(label: String, action: () -> Unit) {
                 val text = TextView(window)
@@ -115,11 +130,20 @@ object RearControls {
         }
     }
 
+    /** Parlaklık ayarını karartma katmanına yansıtır. */
+    fun dim(context: Context) {
+        val v = dimView ?: return
+        val level = Rear.brightness((context.applicationContext as App).env)
+        v.post { v.alpha = (100 - level) / 100f * 0.85f }
+    }
+
     fun hide() {
         val v = view ?: return
         view = null
         runCatching { manager?.removeView(v) }
         edgeView?.let { e -> runCatching { manager?.removeView(e) } }
         edgeView = null
+        dimView?.let { d -> runCatching { manager?.removeView(d) } }
+        dimView = null
     }
 }

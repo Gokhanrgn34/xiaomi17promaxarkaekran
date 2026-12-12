@@ -161,22 +161,27 @@ class CallScreen : Page("arama", "Arama", "Telefon") {
 }
 
 class NavigationPage : Page("navigasyon", "Navigasyon", "Telefon") {
-    private val move = Button(20f, 392f, 600f, 82f)
+    override val full get() = true
+    override val alwaysFull get() = true
+    private var move = Button(0f, 0f, 1f, 1f)
     override val fps get() = 2
     override fun draw(p: Painter, env: Env) {
+        val x0 = inset + 24
+        val w = vw - x0 - 24
+        move = Button(x0, vh - 190f, w, 84f)
         val n = env.navigation()
         if (n == null) {
-            p.text("Yol tarifi başlatılmadı", W / 2, 150f, 40f, Col.WHITE)
-            p.text("Google Maps'te rota başlatınca", W / 2, 215f, 28f, Col.GRAY)
-            p.text("dönüş bilgisi burada görünür", W / 2, 255f, 28f, Col.GRAY)
+            p.text("Yol tarifi başlatılmadı", x0 + w / 2, 170f, 46f, Col.WHITE)
+            p.text("Google Maps'te rota başlatınca", x0 + w / 2, 240f, 30f, Col.GRAY)
+            p.text("dönüş bilgisi burada tam ekran görünür", x0 + w / 2, 285f, 30f, Col.GRAY)
         } else {
-            val icon = p.icon("nav", 20f, 20f, 170f)
-            val left = if (icon) 210f else 20f
-            val lines = wrap(p, n.title, 62f, W - left - 10, 2)
-            for ((i, line) in lines.withIndex()) p.text(line, left, 70f + i * 72f, 62f, env.accent, Align.LEFT, bold = true)
-            for ((i, line) in wrap(p, n.text, 38f, W - 40, 3).withIndex()) p.text(line, 20f, 245f + i * 48f, 38f, Col.WHITE, Align.LEFT)
+            val icon = p.icon("nav", x0, 30f, 200f)
+            val left = if (icon) x0 + 230 else x0
+            val lines = wrap(p, n.title, 72f, vw - left - 24, 2)
+            for ((i, line) in lines.withIndex()) p.text(line, left, 90f + i * 84f, 72f, env.accent, Align.LEFT, bold = true)
+            for ((i, line) in wrap(p, n.text, 44f, w, 3).withIndex()) p.text(line, x0, 280f + i * 56f, 44f, Col.WHITE, Align.LEFT)
         }
-        move.draw(p, "Haritayı arka ekrana taşı", env.accent, Col.BG, 32f)
+        move.draw(p, "Haritayı arka ekrana taşı", env.accent, Col.BG, 34f)
     }
     override fun tap(x: Float, y: Float, env: Env) { if (move.hit(x, y)) env.action("harita") }
 }

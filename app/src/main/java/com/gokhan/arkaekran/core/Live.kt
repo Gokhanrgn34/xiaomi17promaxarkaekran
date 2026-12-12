@@ -113,6 +113,7 @@ class MusicShow : Page("ekolayzer", "Müzik Işık Gösterisi", "Canlı") {
     override val usesSwipe get() = true
     private var nameUntil = 0L
     private val smooth = FloatArray(32)
+    private val peaks = FloatArray(32)
 
     private fun change(env: Env, d: Int) {
         choose(env, "muzik.stil", (pick(env, "muzik.stil", STYLES.size) + d).mod(STYLES.size))
@@ -184,9 +185,104 @@ class MusicShow : Page("ekolayzer", "Müzik Işık Gösterisi", "Canlı") {
                 val r = k * (200 + v * 400)
                 p.circle(cx + cos(a) * r, cy + sin(a) * r, 2 + v * 18, hsv(noise(i, 2) + t * 0.05f))
             }
-            else -> {
+            7 -> {
                 p.rect(0f, 0f, vw, vh, hsv((t * 2.0f).toInt() * 0.21f, 1f, 0.15f + bass * 0.85f))
                 p.text("♫", cx, cy, 200 + bass * 200, Col.WHITE)
+            }
+            8 -> { // Çubuklar ve dalgalar
+                for (i in 0 until 32) {
+                    peaks[i] = maxOf(peaks[i] - 0.012f, smooth[i])
+                    val h = 10 + smooth[i] * (vh - 90)
+                    val x = i * vw / 32
+                    p.rect(x + 3, vh - h, vw / 32 - 6, h, hsv(0.6f - smooth[i] * 0.5f), 6f)
+                    p.rect(x + 3, vh - 10 - peaks[i] * (vh - 90) - 8, vw / 32 - 6, 6f, Col.WHITE)
+                }
+                var px = 0f; var py = cy
+                for (i in 0..96) {
+                    val x = i * vw / 96
+                    val y = cy + sin(i * 0.3f + t * 6) * (10 + smooth[i * 31 / 96] * 150)
+                    if (i > 0) p.line(px, py, x, y, Col.alpha(Col.WHITE, 0.85f), 4f)
+                    px = x; py = y
+                }
+            }
+            9 -> { // Ambiyans: süzülen renkli lekeler
+                p.rect(0f, 0f, vw, vh, hsv(t * 0.03f, 0.8f, 0.12f + bass * 0.2f))
+                for (i in 0 until 9) {
+                    val r = 70 + smooth[i * 3] * 130 + bass * 40
+                    val x = cx + sin(t * (0.3f + i * 0.07f) + i) * (vw - inset) * 0.4f
+                    val y = cy + cos(t * (0.25f + i * 0.05f) + i * 2) * vh * 0.35f
+                    for (k in 3 downTo 0) p.circle(x, y, r * (1 + k * 0.35f), Col.alpha(hsv(i / 9f + t * 0.04f), 0.10f + 0.07f * (3 - k)))
+                }
+            }
+            10 -> { // Pil: dönen kareler
+                for (i in 0 until 12) {
+                    val s = 40 + i * 38 + smooth[i * 2] * 60
+                    p.save(); p.rotate(t * (20 + i * 6) * (if (i % 2 == 0) 1 else -1) + bass * 40, cx, cy)
+                    p.rect(cx - s / 2, cy - s / 2, s, s, Col.alpha(hsv(i / 12f + t * 0.1f), 0.5f + smooth[i * 2] * 0.5f), 4f, 5f)
+                    p.restore()
+                }
+            }
+            11 -> { // Simya: Lissajous eğrileri
+                for (layer in 0..2) {
+                    var px = 0f; var py = 0f
+                    for (i in 0..160) {
+                        val a = i / 160f * 2 * PI.toFloat()
+                        val k = 2 + layer + (smooth[layer * 4] * 3).toInt()
+                        val x = cx + sin(a * k + t) * ((vw - inset) * 0.36f) * (0.5f + smooth[layer * 8 + 2])
+                        val y = cy + sin(a * (k + 1) + t * 1.3f) * vh * 0.4f * (0.5f + smooth[layer * 8 + 4])
+                        if (i > 0) p.line(px, py, x, y, hsv(layer * 0.3f + a / 12 + t * 0.1f), 5f)
+                        px = x; py = y
+                    }
+                }
+            }
+            12 -> { // Tünel: büyüyen halkalar
+                for (i in 0 until 14) {
+                    val k = ((t * 0.5f + i / 14f) % 1f)
+                    p.circle(cx, cy, k * k * 520 + bass * 60, Col.alpha(hsv(i / 14f + t * 0.1f), 1 - k), 4 + k * 16 + bass * 12)
+                }
+                p.circle(cx, cy, 30 + bass * 90, Col.alpha(Col.WHITE, 0.9f))
+            }
+            13 -> { // Dikenler
+                for (i in 0 until 96) {
+                    val v = smooth[i % 32]
+                    val a = i * 2 * PI.toFloat() / 96 + t * 0.2f
+                    val r0 = 60 + bass * 30
+                    val len = 20 + v * 300
+                    p.line(cx + cos(a) * r0, cy + sin(a) * r0, cx + cos(a) * (r0 + len), cy + sin(a) * (r0 + len), hsv(i / 96f + t * 0.1f), 6f)
+                    p.circle(cx + cos(a) * (r0 + len + 10), cy + sin(a) * (r0 + len + 10), 5f, Col.WHITE)
+                }
+            }
+            14 -> { // Kaleydoskop
+                for (seg in 0 until 6) {
+                    p.save(); p.rotate(seg * 60f + t * 8, cx, cy)
+                    for (i in 0 until 16) {
+                        val v = smooth[i * 2]
+                        p.circle(cx + 40 + i * 22, cy + sin(t * 2 + i) * 40 * v, 6 + v * 22, hsv(i / 16f + seg / 6f + t * 0.05f))
+                    }
+                    p.restore()
+                }
+            }
+            15 -> { // Osiloskop
+                for (g in 1 until 8) p.line(inset, vh * g / 8, vw, vh * g / 8, Col.alpha(Col.GREEN, 0.12f), 2f)
+                for (g in 0..10) p.line(inset + (vw - inset) * g / 10, 0f, inset + (vw - inset) * g / 10, vh, Col.alpha(Col.GREEN, 0.12f), 2f)
+                var px = inset; var py = cy
+                for (i in 0..120) {
+                    val x = inset + i * (vw - inset) / 120
+                    val v = smooth[(i * 31 / 120)]
+                    val y = cy + sin(i * 0.35f + t * 9) * v * 230 + sin(i * 0.9f - t * 4) * v * 60
+                    if (i > 0) { p.line(px, py, x, y, Col.alpha(Col.GREEN, 0.35f), 12f); p.line(px, py, x, y, Col.GREEN, 4f) }
+                    px = x; py = y
+                }
+            }
+            else -> { // Yağan parlak çubuklar
+                for (i in 0 until 32) {
+                    peaks[i] = maxOf(peaks[i] - 0.02f, smooth[i])
+                    val x = i * vw / 32
+                    for (k in 0 until 8) {
+                        val y = (peaks[i] * vh - k * 44f)
+                        if (y > 0) p.rect(x + 4, vh - y, vw / 32 - 8, 36f, Col.alpha(hsv(0.55f + i / 70f), 1 - k / 8f), 8f)
+                    }
+                }
             }
         }
         val m = env.media()
@@ -198,7 +294,8 @@ class MusicShow : Page("ekolayzer", "Müzik Işık Gösterisi", "Canlı") {
     }
 
     companion object {
-        val STYLES = listOf("Çubuklar", "Ayna", "Çember", "LED ekolayzer", "Kamera ışıkları", "Dalga", "Parçacık patlaması", "Disko")
+        val STYLES = listOf("Çubuklar", "Ayna", "Çember", "LED ekolayzer", "Kamera ışıkları", "Dalga", "Parçacık patlaması", "Disko",
+            "Çubuklar ve dalgalar", "Ambiyans", "Pil", "Simya", "Tünel", "Dikenler", "Kaleydoskop", "Osiloskop", "Yağan çubuklar")
     }
 }
 

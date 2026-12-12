@@ -36,9 +36,17 @@ class KeeperService : Service(), SensorEventListener {
     private var sleptByFlat = false
     private var lastPlan = ""
     private var watchingFlat = false
+    private var watchingLight = false
+    private var lightValue = -1f
 
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            // Ön ekran açılıp kapanınca sistem arka ekrandaki uygulamayı arkaya atabilir; geri getir.
+            if (Rear.lentTask != null) {
+                handler.removeCallbacks(recover)
+                handler.postDelayed(recover, 900)
+                if (intent.action != Intent.ACTION_SCREEN_OFF) return
+            }
             if (intent.action == Intent.ACTION_SCREEN_OFF) {
                 when (env.getInt("kapali.mod", 0)) {
                     1 -> {
@@ -57,6 +65,7 @@ class KeeperService : Service(), SensorEventListener {
     }
 
     private val offTimer = Runnable { Rear.sleep() }
+    private val recover = Runnable { Rear.recover(this) }
 
     private val beat = object : Runnable {
         override fun run() {
@@ -86,6 +95,8 @@ class KeeperService : Service(), SensorEventListener {
         if (!Rear.sleeping && Rear.isLit(this)) Stats.tick(env, BEAT)
         schedule()
         watchFlat(env.getInt("duz.kapat", 0) == 1)
+        watchLight(env.get("parlaklik.oto", "0") == "1")
+        if (Rear.lentTask != null) RearControls.dim(this)
     }
 
     /** "SS:DD" biçimindeki açma/kapatma saatleri. */
@@ -111,8 +122,31 @@ class KeeperService : Service(), SensorEventListener {
         }
     }
 
+    private fun watchLight(on: Boolean) {
+        if (on == watchingLight) return
+        watchingLight = on
+        val sensors = getSystemService(SensorManager::class.java)
+        if (on) {
+            sensors.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        } else {
+            sensors.unregisterListener(this, sensors.getDefaultSensor(Sensor.TYPE_LIGHT))
+        }
+    }
+
     /** Ön yüz yukarıdayken düz duruyorsa arka ekran masaya bakıyor demektir. */
     override fun onSensorChanged(event: SensorEvent) {
+        if (event.sensor.type == Sensor.TYPE_LIGHT) {
+            // Ortam ışığına göre %12–100; ani sıçramalar yumuşatılır.
+            val target = (12 + 88 * Math.log(1.0 + event.values[0]) / Math.log(2500.0)).toFloat().coerceIn(12f, 100f)
+            lightValue = if (lightValue < 0) target else lightValue * 0.85f + target * 0.15f
+            val stored = env.getInt("parlaklik.oto.deger", 70)
+            if (Math.abs(lightValue - stored) >= 4) {
+                env.putInt("parlaklik.oto.deger", lightValue.toInt())
+                RearActivity.current?.get()?.refresh()
+                RearControls.dim(this)
+            }
+            return
+        }
         val (x, y, z) = event.values
         val flat = z > 9.3f && abs(x) < 1.2f && abs(y) < 1.2f
         val now = SystemClock.elapsedRealtime()
@@ -136,7 +170,10 @@ class KeeperService : Service(), SensorEventListener {
 
     override fun onCreate() {
         super.onCreate()
-        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) }
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
         registerReceiver(screen, filter)
     }
 

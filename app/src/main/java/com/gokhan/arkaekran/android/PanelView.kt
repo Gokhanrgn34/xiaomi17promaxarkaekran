@@ -137,7 +137,7 @@ class PanelView(context: Context, private val deck: Deck, private val simulate: 
         canvas.clipRect(0f, 0f, Panel.W, Panel.H)
         env.watch(this, deck.needs)
         deck.draw(painter, env)
-        val dim = 100 - env.getInt("parlaklik", 100).coerceIn(10, 100)
+        val dim = 100 - Rear.brightness(env)
         if (dim > 0) canvas.drawColor(Color.argb(dim * 6 / 5, 0, 0, 0))
         if (simulate) {
             val (x, y1, y2) = Panel.lenses(env)

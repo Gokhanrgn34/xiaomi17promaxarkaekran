@@ -77,7 +77,7 @@ open class RearActivity : Activity() {
 
     /** Parlaklık ve "ekran açık kalsın" ayarlarını pencereye uygular. */
     private fun applyWindow() {
-        val brightness = if (Rear.sleeping && !simulate) 1 else app.env.getInt("parlaklik", 100).coerceIn(10, 100)
+        val brightness = if (Rear.sleeping && !simulate) 1 else Rear.brightness(app.env)
         if (brightness != appliedBrightness) {
             appliedBrightness = brightness
             window.attributes = window.attributes.apply {

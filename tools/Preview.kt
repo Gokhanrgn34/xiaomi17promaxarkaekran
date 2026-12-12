@@ -216,6 +216,8 @@ fun main(args: Array<String>) {
     shot("bakburaya", mapOf("bak.sahne" to "2"), 2500)
     shot("kontrolpaneli", mapOf(), 100)
     shot("launcher", mapOf(), 100)
+    shot("launcher", mapOf("launcher.yon" to "2"), 100)
+    shot("launcher", mapOf("launcher.yon" to "1"), 100)
     shot("bildirim", mapOf(), 100)
     shot("tetris", mapOf(), 100)
     shot("dijital", mapOf("lens.sus" to "3"), 100)
