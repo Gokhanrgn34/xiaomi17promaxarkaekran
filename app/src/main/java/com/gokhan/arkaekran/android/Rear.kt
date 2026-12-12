@@ -1,6 +1,8 @@
 package com.gokhan.arkaekran.android
 
+import android.app.ActivityOptions
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.os.Handler
@@ -9,6 +11,7 @@ import android.os.SystemClock
 import android.view.Display
 import android.widget.Toast
 import rikka.shizuku.Shizuku
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -138,7 +141,7 @@ object Rear {
 
     private fun tasks(): List<Task> {
         val list = exec("am", "stack", "list") ?: return emptyList()
-        var display = 0
+        var display = -1
         val out = ArrayList<Task>()
         for (line in list.lineSequence()) {
             Regex("displayId=(\\d+)").find(line)?.let { if (line.startsWith("RootTask") || line.startsWith("Stack")) display = it.groupValues[1].toInt() }
@@ -202,20 +205,35 @@ object Rear {
             if (component == null) { say("Başlatma bilgisi bulunamadı: $pkg"); return@execute }
             val id = displayId(app)
             val name = component.flattenToString()
-            applyDensity(app)
-            // Önce doğrudan arka ekranda tam ekran başlatılır.
-            val started = exec("am", "start", "--display", id.toString(), "--windowingMode", "1", "-n", name)
-                ?: exec("am", "start", "--display", id.toString(), "-n", name)
             var task: String? = null
-            if (started != null) {
-                Thread.sleep(600)
-                val found = tasks().filter { it.component.startsWith("$pkg/") }
-                val onRear = found.firstOrNull { it.display == id }
-                task = onRear?.id ?: found.firstOrNull()?.let { t ->
-                    if (exec("am", "display", "move-stack", t.id, id.toString()) != null) t.id else null
+            fun onRear() = tasks().filter { it.component.startsWith("$pkg/") && (it.display == id || it.display == -1) }.firstOrNull()?.id
+            // 1) Arka ekranda çalışan kendi penceremizden, hedef ekran belirterek başlat (en güvenilir yol).
+            val host = RearActivity.current?.get()
+            if (host != null) {
+                val opened = CountDownLatch(1)
+                main.post {
+                    runCatching {
+                        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                            .setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                        host.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle())
+                    }.onFailure { lastError = it.message?.take(80) ?: "başlatılamadı" }
+                    opened.countDown()
                 }
+                opened.await(3, TimeUnit.SECONDS)
+                for (i in 0..5) { Thread.sleep(400); task = onRear(); if (task != null) break }
             }
-            if (task == null) task = startAndMove(name, "$pkg/", id)
+            // 2) Kabuk ile doğrudan arka ekranda başlat.
+            if (task == null) {
+                applyDensity(app)
+                exec("am", "start", "--display", id.toString(), "--windowingMode", "1", "-n", name)
+                    ?: exec("am", "start", "--display", id.toString(), "-n", name)
+                for (i in 0..3) { Thread.sleep(450); task = onRear(); if (task != null) break }
+            }
+            // 3) Ön ekranda açıp taşı.
+            if (task == null) {
+                task = startAndMove(name, "$pkg/", id)
+                if (task != null) { Thread.sleep(400); if (onRear() == null) task = null }
+            }
             lentPkg = pkg
             if (task == null) { openingUntil = 0; say("Açılamadı: $lastError", 7000) } else lend(app, task)
         }
