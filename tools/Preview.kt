@@ -229,6 +229,17 @@ fun main(args: Array<String>) {
         val scrolled = scan()
         check(scrolled.any { it !in first }, "kaydırma yön=$yon tam=$tam")
     }
+    // Başlatıcıda alttan yukarı çekince Geri / Ana menü çubuğu çıkmalı
+    run {
+        val e = FakeEnv(); val d = Deck(allPages()); d.start(e)
+        d.open(d.pages.first { it.id == "launcher" }, e)
+        e.clock += 20_000; render { d.draw(it, e) }
+        d.swipe(Dir.UP, 400f, 560f, e)
+        check(!d.inMenu, "alt çekme menüyü doğrudan açmamalı")
+        render { d.draw(it, e) }
+        d.tap(Panel.W / 2 + Panel.inset(e) / 2 + 80f, 540f, e)
+        check(d.inMenu, "alt çubuktaki ana menü düğmesi")
+    }
     val samples = ArrayList<BufferedImage>()
     fun shot(id: String, set: Map<String, String>, ms: Long) {
         demo.prefs.putAll(set)

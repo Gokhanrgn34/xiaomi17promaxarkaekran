@@ -122,6 +122,8 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
     private var current: Page = pages.first()
     private var previous: Page? = null
     private var menu = false
+    /** Mini başlatıcıda alttan yukarı çekince çıkan Geri / Ana menü çubuğunun kapanma zamanı. */
+    private var navUntil = 0L
     private var category: String? = null
     private var menuFirst = 0
     private var active = false
@@ -167,7 +169,9 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
 
     private fun enabled(env: Env): List<Page> {
         val off = env.get("kapali", "").split(',').toSet()
-        return pages.filter { it.id !in off }.ifEmpty { pages }
+        // Müzik ışık gösterisi yalnızca müzik çalarken veya elle açılınca gösterilir.
+        val music = persist && !wasPlaying
+        return pages.filter { it.id !in off && !(music && it.id == "ekolayzer" && it !== current) }.ifEmpty { pages }
     }
 
     fun find(id: String) = pages.firstOrNull { it.id == id }
@@ -415,6 +419,12 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
             p.text(fit(p, n.text, 30f, x + Page.W - 20 - tx), tx, 104f, 30f, Col.WHITE, Align.LEFT)
         }
         if (badgeVisible(env)) badge(env).draw(p, "ACİL", Col.RED, Col.WHITE, 28f)
+        if (navActive(env)) {
+            val (b, h) = navButtons(env)
+            p.rect(b.x - 14, b.y - 10, h.x + h.w - b.x + 28, b.h + 20, 0xEE1C1C1E.toInt(), 44f)
+            b.draw(p, "◀", Col.alpha(Col.WHITE, 0.16f), Col.WHITE, 40f)
+            h.draw(p, "⌂", Col.alpha(Col.WHITE, 0.16f), env.accent, 40f)
+        }
         if (barVisible(env)) {
             val (prev, home, next) = barButtons(env)
             val back = if (covered) 0xB8000000.toInt() else Col.alpha(Col.WHITE, 0.12f)
@@ -424,7 +434,21 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
         }
     }
 
+    private fun navActive(env: Env) = !menu && current.id == "launcher" && env.uptime() < navUntil
+
+    private fun navButtons(env: Env): Pair<Button, Button> {
+        val cx = Panel.W / 2 + (if (Panel.cameraRight(env)) 0f else Panel.inset(env) / 2)
+        return Button(cx - 150, 508f, 140f, 70f) to Button(cx + 10, 508f, 140f, 70f)
+    }
+
     fun tap(x: Float, y: Float, env: Env) {
+        if (navActive(env)) {
+            val (b, h) = navButtons(env)
+            navUntil = 0
+            touchedAt = env.uptime()
+            if (b.hit(x, y)) { step(-1, env); return }
+            if (h.hit(x, y)) { openMenu(); return }
+        }
         val visible = barVisible(env)
         touchedAt = env.uptime()
         val px = x - Panel.pageX(env)
@@ -517,6 +541,7 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
         }
         // Alt kenardan veya kamera bölgesinden başlayan kaydırma her sayfada gezinir.
         val edge = y > 490 || (if (Panel.cameraRight(env)) x > Panel.W - Panel.inset(env) else x < Panel.inset(env))
+        if (current.id == "launcher" && y > 490 && dir == Dir.UP) { navUntil = env.uptime() + 5000; return }
         if (current.usesSwipe && !edge) { current.swipe(dir, env); return }
         when (dir) {
             Dir.LEFT -> step(1, env)

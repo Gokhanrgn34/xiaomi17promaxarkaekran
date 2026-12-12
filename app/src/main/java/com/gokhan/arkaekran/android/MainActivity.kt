@@ -173,7 +173,6 @@ class MainActivity : Activity() {
             }.show()
         }
         small("›", 1f) { deck.step(1, env) }
-        small("Arka ekranda aç", 2.6f) { run("sayfa:${deck.page.id}") }
         column.add(row)
     }
 
