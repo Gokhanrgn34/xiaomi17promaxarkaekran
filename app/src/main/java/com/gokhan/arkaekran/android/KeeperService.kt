@@ -21,6 +21,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import com.gokhan.arkaekran.R
 import com.gokhan.arkaekran.core.getInt
+import com.gokhan.arkaekran.core.putInt
 import java.util.Calendar
 import kotlin.math.abs
 
