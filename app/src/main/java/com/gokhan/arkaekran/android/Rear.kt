@@ -23,6 +23,17 @@ object Rear {
 
     /** Arka ekran "kapalı": siyah çizilir, ekranın sönmesine izin verilir. Dokununca açılır. */
     @Volatile var sleeping = false
+    /** Arka ekranda birkaç saniye görünen kısa mesaj (hata veya ilerleme); toast ön ekranda kaldığı için. */
+    @Volatile var notice = ""
+    @Volatile var noticeUntil = 0L
+    @Volatile var lastError = ""
+
+    fun say(text: String, ms: Long = 4000) {
+        notice = text
+        noticeUntil = SystemClock.elapsedRealtime() + ms
+        RearActivity.current?.get()?.refresh()
+    }
+
     /** Etkin parlaklık (%10–100): otomatikse ışık sensöründen, değilse ayardan. */
     fun brightness(env: com.gokhan.arkaekran.core.Env): Int =
         if (env.get("parlaklik.oto", "0") == "1") env.get("parlaklik.oto.deger", "70").toIntOrNull()?.coerceIn(10, 100) ?: 70
@@ -69,7 +80,10 @@ object Rear {
                 val err = process.errorStream.bufferedReader().readText()
                 val code = process.waitFor()
                 val failed = code != 0 || (out + "\n" + err).lineSequence().any { it.startsWith("Error") }
-                if (failed) null else out
+                if (failed) {
+                    lastError = (err + "\n" + out).lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(80) ?: "kod $code"
+                    null
+                } else out
             } finally {
                 killer.shutdownNow()
             }
@@ -180,10 +194,9 @@ object Rear {
         val app = context.applicationContext
         val component = app.packageManager.getLaunchIntentForPackage(pkg)?.component
         shell.execute {
-            if (!ready() || component == null) {
-                toast(app, "Uygulama açılamadı (Shizuku gerekli)")
-                return@execute
-            }
+            if (!ready()) { say("Shizuku çalışmıyor veya izin yok"); return@execute }
+            if (component == null) { say("Başlatma bilgisi bulunamadı: $pkg"); return@execute }
+            say("Açılıyor…", 6000)
             val id = displayId(app)
             applyDensity(app)
             val name = component.flattenToString()
@@ -203,7 +216,7 @@ object Rear {
             if (task == null && started != null) task = "-1"
             if (task == null) task = startAndMove(name, "$pkg/", id)
             lentPkg = pkg
-            if (task == null) toast(app, "Uygulama arka ekrana açılamadı") else lend(app, task)
+            if (task == null) say("Açılamadı: $lastError", 7000) else { notice = ""; lend(app, task) }
         }
     }
 

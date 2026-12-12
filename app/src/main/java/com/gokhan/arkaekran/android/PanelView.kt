@@ -30,6 +30,10 @@ class PanelView(context: Context, private val deck: Deck, private val simulate: 
     private var dx = 0f
     private var dy = 0f
     private var dragging = false
+    private var downX = 0f
+    private var downY = 0f
+    private var downAt = 0L
+    private var tapped = false
     private var pinchTotal = 1f
     private var pinched = false
     private val pinch = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -50,12 +54,14 @@ class PanelView(context: Context, private val deck: Deck, private val simulate: 
         override fun onDown(e: MotionEvent) = true
 
         override fun onSingleTapUp(e: MotionEvent): Boolean {
+            tapped = true
             if (Rear.sleeping && !simulate) Rear.wakeUp(context) else deck.tap(lx(e.x), ly(e.y), env)
             invalidate()
             return true
         }
 
         override fun onLongPress(e: MotionEvent) {
+            tapped = true
             deck.longPress(lx(e.x), ly(e.y), env)
             invalidate()
         }
@@ -109,13 +115,26 @@ class PanelView(context: Context, private val deck: Deck, private val simulate: 
             parent?.requestDisallowInterceptTouchEvent(true)
         }
         pinch.onTouchEvent(event)
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) pinched = false
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            pinched = false
+            downX = event.x; downY = event.y; downAt = event.eventTime; tapped = false
+        }
         // İki parmak varken veya bir kez sıkıştırılınca tek parmak hareketleri sayılmaz.
         if (pinch.isInProgress || pinched || event.pointerCount > 1) {
             if (event.actionMasked == MotionEvent.ACTION_UP) pinched = false
             return true
         }
-        return gestures.onTouchEvent(event)
+        val handled = gestures.onTouchEvent(event)
+        // Parmak titremesi sistem eşiğini aşsa da kısa ve az oynayan dokunuş "dokunma" sayılır.
+        if (event.actionMasked == MotionEvent.ACTION_UP && !tapped && event.eventTime - downAt < 450) {
+            val dist = Math.hypot((event.x - downX).toDouble(), (event.y - downY).toDouble()) / scale
+            if (dist < 40) {
+                tapped = true
+                if (Rear.sleeping && !simulate) Rear.wakeUp(context) else deck.tap(lx(event.x), ly(event.y), env)
+                invalidate()
+            }
+        }
+        return handled
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -150,6 +169,17 @@ class PanelView(context: Context, private val deck: Deck, private val simulate: 
                 lens.color = Col.alpha(Col.BLUE, 0.35f)
                 canvas.drawCircle(x - r * 0.14f, y - r * 0.14f, r * 0.14f, lens)
             }
+        }
+        // Hata veya ilerleme mesajı (arka ekranda görünür).
+        if (Rear.notice.isNotEmpty() && android.os.SystemClock.elapsedRealtime() < Rear.noticeUntil) {
+            val text = Rear.notice
+            lens.textSize = 28f
+            lens.textAlign = Paint.Align.CENTER
+            val x = Panel.W / 2 + 120
+            lens.color = 0xE61C1C1E.toInt()
+            canvas.drawRoundRect(x - 330, Panel.H - 150, x + 330, Panel.H - 90, 30f, 30f, lens)
+            lens.color = Color.WHITE
+            canvas.drawText(text.take(46), x, Panel.H - 112, lens)
         }
         canvas.restore()
         onVideo?.invoke(painter.videoRequest)
