@@ -17,6 +17,8 @@ object RearControls {
     private var manager: WindowManager? = null
     private var edgeView: android.view.View? = null
     private var dimView: android.view.View? = null
+    private var bottomView: android.view.View? = null
+    private var barView: android.view.View? = null
 
     fun show(context: Context) {
         hide()
@@ -127,6 +129,54 @@ object RearControls {
             edgeParams.gravity = Gravity.END or Gravity.TOP
             manager?.addView(edge, edgeParams)
             edgeView = edge
+
+            // Alt kenardan yukarı çekme: Geri / Ana menü / Kapat düğmeleri 5 sn görünür.
+            val mgr = manager ?: return
+            fun closeBar() { barView?.let { b -> runCatching { mgr.removeView(b) } }; barView = null }
+            fun openBar() {
+                if (barView != null) return
+                val bar = LinearLayout(window)
+                bar.background = GradientDrawable().apply { setColor(0xE61C1C1E.toInt()); cornerRadius = 48f }
+                bar.setPadding(16, 10, 16, 10)
+                fun b(label: String, action: () -> Unit) {
+                    val t = TextView(window)
+                    t.text = label
+                    t.setTextColor(Color.WHITE)
+                    t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 40f)
+                    t.gravity = Gravity.CENTER
+                    t.background = GradientDrawable().apply { setColor(0x33FFFFFF); cornerRadius = 40f }
+                    t.setOnClickListener { closeBar(); action() }
+                    bar.addView(t, LinearLayout.LayoutParams(120, 80).apply { marginStart = 12; marginEnd = 12 })
+                }
+                b("◀") { Rear.back(context) }
+                b("⌂") { Rear.bringBack(context, reopen = true) }
+                b("✕") { Rear.bringBack(context, reopen = false) }
+                val bp = WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
+                )
+                bp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                bp.y = 24
+                mgr.addView(bar, bp)
+                barView = bar
+                bar.postDelayed({ closeBar() }, 5000)
+            }
+            val bottom = android.view.View(window)
+            var startY = 0f
+            bottom.setOnTouchListener { _, e ->
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> startY = e.rawY
+                    android.view.MotionEvent.ACTION_MOVE -> if (startY - e.rawY > 50) { startY = Float.MAX_VALUE; openBar() }
+                }
+                true
+            }
+            val bottomParams = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, 44, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
+            )
+            bottomParams.gravity = Gravity.BOTTOM or Gravity.START
+            mgr.addView(bottom, bottomParams)
+            bottomView = bottom
         }
     }
 
@@ -143,6 +193,10 @@ object RearControls {
         runCatching { manager?.removeView(v) }
         edgeView?.let { e -> runCatching { manager?.removeView(e) } }
         edgeView = null
+        barView?.let { b -> runCatching { manager?.removeView(b) } }
+        barView = null
+        bottomView?.let { b -> runCatching { manager?.removeView(b) } }
+        bottomView = null
         dimView?.let { d -> runCatching { manager?.removeView(d) } }
         dimView = null
     }
