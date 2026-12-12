@@ -415,6 +415,10 @@ class MainActivity : Activity() {
     private fun appsSection() {
         column.title("Uygulamayı arka ekrana almak Shizuku ister ve HyperOS sürümüne göre değişebilir.", 13f)
         column.button("Mini başlatıcıyı arka ekranda aç", env.accent) { run("sayfa:launcher") }
+        column.button("Son uygulama açma günlüğü (sorun olursa bana gönder)") {
+            val tv = android.widget.TextView(this).apply { setTextIsSelectable(true); setPadding(40, 20, 40, 20); text = Rear.log.ifEmpty { "Henüz kayıt yok" } }
+            AlertDialog.Builder(this).setTitle("Açma günlüğü").setView(tv).setPositiveButton("Tamam", null).show()
+        }
         column.button("Başlatıcıda önce gelecek uygulamalar") { appList("Favoriler", "favori", inverted = false) }
         column.button("Ön ekranı karart (arka ekranı kullan)") { run("karart") }
         column.button("Arka ekran düğmeleri izni (üstte gösterme)") {

@@ -137,16 +137,18 @@ object Rear {
         }
     }
 
-    private class Task(val id: String, val component: String, val display: Int, val visible: Boolean)
+    private class Task(val id: String, val component: String, val display: Int, val visible: Boolean, val root: String = id)
 
     private fun tasks(): List<Task> {
         val list = exec("am", "stack", "list") ?: return emptyList()
         var display = -1
+        var root = ""
         val out = ArrayList<Task>()
         for (line in list.lineSequence()) {
             Regex("displayId=(\\d+)").find(line)?.let { if (line.startsWith("RootTask") || line.startsWith("Stack")) display = it.groupValues[1].toInt() }
+            if (line.startsWith("RootTask") || line.startsWith("Stack")) root = Regex("id=(\\d+)").find(line)?.groupValues?.get(1) ?: ""
             val task = Regex("taskId=(\\d+): (\\S+)").find(line) ?: continue
-            out.add(Task(task.groupValues[1], task.groupValues[2], display, "visible=true" in line))
+            out.add(Task(task.groupValues[1], task.groupValues[2], display, "visible=true" in line, root.ifEmpty { task.groupValues[1] }))
         }
         return out
     }
@@ -156,7 +158,20 @@ object Rear {
         exec("am", "start", "-n", component) ?: return null
         Thread.sleep(700)
         val task = tasks().firstOrNull { match in it.component } ?: return null
-        return if (exec("am", "display", "move-stack", task.id, id.toString()) != null) task.id else null
+        return if (moveTask(task, id)) task.id else null
+    }
+
+    @Volatile var log = ""
+    private fun note(text: String) { log = (log + text + "\n").takeLast(3000) }
+
+    /** Görevi (önce kök görev numarasıyla, olmazsa görev numarasıyla) ekrana taşır. */
+    private fun moveTask(t: Task, id: Int): Boolean {
+        for (n in listOf(t.root, t.id).distinct()) {
+            val r = exec("am", "display", "move-stack", n, id.toString())
+            note("move-stack $n -> $id : ${if (r != null) "tamam" else lastError}")
+            if (r != null) return true
+        }
+        return false
     }
 
     private fun lend(context: Context, task: String) {
@@ -205,6 +220,8 @@ object Rear {
             if (component == null) { say("Başlatma bilgisi bulunamadı: $pkg"); return@execute }
             val id = displayId(app)
             val name = component.flattenToString()
+            log = ""
+            note("hedef ekran=$id uygulama=$pkg")
             var task: String? = null
             fun onRear() = tasks().filter { it.component.startsWith("$pkg/") && (it.display == id || it.display == -1) }.firstOrNull()?.id
             // 1) Arka ekranda çalışan kendi penceremizden, hedef ekran belirterek başlat (en güvenilir yol).
@@ -225,12 +242,14 @@ object Rear {
             // 2) Kabuk ile doğrudan arka ekranda başlat.
             if (task == null) {
                 applyDensity(app)
+                note("kendi pencere: ${if (host == null) "yok" else "denendi $lastError"}")
                 exec("am", "start", "--display", id.toString(), "--windowingMode", "1", "-n", name)
                     ?: exec("am", "start", "--display", id.toString(), "-n", name)
                 for (i in 0..3) { Thread.sleep(450); task = onRear(); if (task != null) break }
             }
             // 3) Ön ekranda açıp taşı.
             if (task == null) {
+                note("görevler: " + tasks().filter { it.component.startsWith("$pkg/") }.joinToString { "task=${it.id} kök=${it.root} ekran=${it.display}" })
                 task = startAndMove(name, "$pkg/", id)
                 if (task != null) { Thread.sleep(400); if (onRear() == null) task = null }
             }
