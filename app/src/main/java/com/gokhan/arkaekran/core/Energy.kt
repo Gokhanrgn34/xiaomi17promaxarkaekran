@@ -14,6 +14,7 @@ object Charge {
         "Halka", "Sıvı", "Pil", "Baloncuk", "Şimşek", "Parçacık", "Yörünge", "Bloklar", "Dalga", "LED sütun",
         "Spiral", "Kalp", "Roket", "Çay bardağı", "Gösterge", "Yıldızlar",
         "Plazma küresi", "Enerji çekirdeği", "DNA", "Galaksi", "Pil hücreleri", "Devre", "Hologram", "Reaktör", "Dalga tankı", "Radar", "Yıldırım ağı", "Işık hızı",
+        "Fizik topları", "Küre içinde sıvı", "Paralaks yıldızlar", "Jiro küre", "Cam damlaları", "Manyetik toz",
     )
     val PALETTES = listOf("Yeşil", "Neon", "Gökkuşağı")
     val STYLES: List<String> = PALETTES.flatMap { palette -> SHAPES.map { "$it · $palette" } }
@@ -31,6 +32,7 @@ object Charge {
         val level = env.battery().level.coerceIn(0, 100) / 100f
         val t = env.uptime() / 1000f
         val tilt = env.tilt()?.first?.coerceIn(-45f, 45f) ?: (sin(t) * 6)
+        val tiltY = env.tilt()?.second?.coerceIn(-45f, 45f) ?: (cos(t * 0.8f) * 5)
         val main = color(pal, 0.1f, t)
         when (shape) {
             0 -> {
@@ -165,7 +167,7 @@ object Charge {
                 p.line(cx, cy + 40, cx + cos(a) * 170, cy + 40 + sin(a) * 170, Col.WHITE, 10f)
                 p.circle(cx, cy + 40, 24f, Col.WHITE)
             }
-            else -> if (shape >= 16) drawMoreCharge(p, shape, pal, cx, cy, level, t, tilt, main) else for (i in 0 until 60) {
+            else -> if (shape >= 16) drawMoreCharge(p, shape, pal, cx, cy, level, t, tilt, tiltY, main) else for (i in 0 until 60) {
                 val k = (noise(i) + t * 0.1f) % 1f
                 val r = 4 + 9 * abs(sin(t * 2 + i))
                 val x = cx - 220 + noise(i, 1) * 440
@@ -180,6 +182,7 @@ object Charge {
 class ChargePage : Page("sarj", "Şarj Animasyonu", "Enerji") {
     override val fps get() = 30
     override val full get() = true
+    override val alwaysFull get() = true
     override val needs get() = setOf(Need.TILT)
     private var nameUntil = 0L
     private fun change(env: Env, d: Int) {
@@ -195,34 +198,31 @@ class ChargePage : Page("sarj", "Şarj Animasyonu", "Enerji") {
     fun drawCharge(p: Painter, env: Env, event: String?) {
         val style = pick(env, "sarj.stil", Charge.STYLES.size)
         val b = env.battery()
-        val full = vw > Page.W
-        // Tam ekranda animasyon kameraların sağında, bilgiler yanında durur.
-        val area = vw - inset
-        val animX = if (full) inset + area * 0.36f else vw / 2
+        // Animasyon kameraların sağındaki alanın tam ortasında, büyütülmüş; yüzde ve bilgiler üstünde.
+        val left = inset
+        val cx = left + (vw - left) / 2
+        val cy = vh / 2
+        val scale = minOf((vw - left) / 470f, vh / 470f).coerceIn(0.8f, 1.35f)
         p.save()
-        if (!full) p.scale(0.82f, 0.82f, animX, 180f)
-        Charge.draw(p, env, style, animX, if (full) vh / 2 else 200f)
+        p.scale(scale, scale, cx, cy)
+        Charge.draw(p, env, style, cx, cy)
         p.restore()
-        val details = listOfNotNull(
-            event,
-            if (b.charging) "Şarj oluyor" else "Pilde",
-            b.minutesToFull?.takeIf { b.charging }?.let { "Dolmasına ${if (it >= 60) "${it / 60} sa " else ""}${it % 60} dk" },
-            b.watts?.takeIf { b.charging && it > 0.5f }?.let { String.format(TR, "Hız %.0f W", it) },
-            String.format(TR, "%.1f °C", b.tempC),
-        )
-        if (full) {
-            val tx = vw - 24
-            p.rect(vw - 262, 90f, 250f, 130f + details.size * 44f, Col.alpha(Col.BG, 0.6f), 28f)
-            p.text("%${b.level}", tx, 150f, 92f, Col.WHITE, Align.RIGHT, bold = true)
-            for ((i, line) in details.withIndex()) p.text(line, tx, 232f + i * 44f, 26f, if (i == 0) env.accent else Col.WHITE, Align.RIGHT)
-        } else {
-            p.text("%${b.level}", vw / 2, 200f, 90f, Col.WHITE, bold = true)
-            p.text(details.take(2).joinToString(" · "), vw / 2, 410f, 30f, env.accent)
-            p.text(details.drop(2).joinToString(" · "), vw / 2, 455f, 28f, Col.GRAY)
+        fun shadow(s: String, y: Float, size: Float, color: Int, bold: Boolean = false) {
+            p.text(s, cx + 2, y + 3, size, Col.alpha(Col.BG, 0.7f), Align.CENTER, bold)
+            p.text(s, cx, y, size, color, Align.CENTER, bold)
+        }
+        shadow("%${b.level}", cy - 20, 130f, Col.WHITE, true)
+        val time = b.minutesToFull?.takeIf { b.charging }?.let { "Dolmasına ${if (it >= 60) "${it / 60} sa " else ""}${it % 60} dk" }
+        val power = b.watts?.takeIf { b.charging && it > 0.5f }?.let { String.format(TR, "%.0f W", it) }
+        shadow(listOfNotNull(if (b.charging) "Şarj oluyor" else "Pilde", time).joinToString(" · "), cy + 66, 30f, env.accent, true)
+        shadow(listOfNotNull(power, String.format(TR, "%.1f °C", b.tempC)).joinToString(" · "), cy + 104, 28f, Col.WHITE)
+        if (event != null) {
+            p.rect(cx - 190, 18f, 380f, 56f, Col.alpha(Col.DARK, 0.9f), 28f)
+            p.text(event, cx, 46f, 30f, Col.WHITE, bold = true)
         }
         if (env.uptime() < nameUntil) {
-            p.rect(vw / 2 - 200, 12f, 400f, 54f, Col.alpha(Col.DARK, 0.9f), 27f)
-            p.text(Charge.STYLES[style], vw / 2, 39f, 28f, Col.WHITE)
+            p.rect(cx - 200, vh - 150, 400f, 50f, Col.alpha(Col.DARK, 0.9f), 25f)
+            p.text(Charge.STYLES[style], cx, vh - 125, 26f, Col.WHITE)
         }
     }
 }

@@ -9,7 +9,7 @@ import kotlin.math.sqrt
 private const val TAU = (2 * PI).toFloat()
 
 /** İki nokta arasına kıvrımlı şimşek çizer. */
-private fun bolt(p: Painter, x1: Float, y1: Float, x2: Float, y2: Float, seed: Int, color: Int, width: Float) {
+internal fun bolt(p: Painter, x1: Float, y1: Float, x2: Float, y2: Float, seed: Int, color: Int, width: Float) {
     val steps = 9
     val dx = x2 - x1
     val dy = y2 - y1
@@ -30,12 +30,19 @@ private fun bolt(p: Painter, x1: Float, y1: Float, x2: Float, y2: Float, seed: I
 }
 
 /** Parlayan küre (üst üste soluk daireler). */
-private fun glow(p: Painter, cx: Float, cy: Float, r: Float, color: Int, strength: Float = 1f) {
+internal fun glow(p: Painter, cx: Float, cy: Float, r: Float, color: Int, strength: Float = 1f) {
     for (k in 8 downTo 0) p.circle(cx, cy, r * (0.35f + k * 0.09f), Col.alpha(color, strength * (0.05f + 0.06f * (8 - k) / 8f)))
 }
 
 /** Gelişmiş şarj animasyonları (şekil numarası 16'dan başlar). */
-internal fun drawMoreCharge(p: Painter, shape: Int, pal: Int, cx: Float, cy: Float, level: Float, t: Float, tilt: Float, main: Int) {
+private val bx = FloatArray(90)
+private val by = FloatArray(90)
+private val bvx = FloatArray(90)
+private val bvy = FloatArray(90)
+private var ballsReady = false
+private var ballsAt = 0f
+
+internal fun drawMoreCharge(p: Painter, shape: Int, pal: Int, cx: Float, cy: Float, level: Float, t: Float, tilt: Float, tiltY: Float, main: Int) {
     fun col(i: Float) = Charge.color(pal, i, t)
     when (shape) {
         16 -> { // Plazma küresi
@@ -210,6 +217,139 @@ internal fun drawMoreCharge(p: Painter, shape: Int, pal: Int, cx: Float, cy: Flo
             }
             p.circle(cx, cy, 30f, Col.WHITE)
             p.arc(cx, cy, 220f, -90f, 360f * level, Col.WHITE, 6f)
+        }
+        28 -> { // Fizik topları: eğime göre yuvarlanır
+            val r = 200f
+            if (!ballsReady) {
+                for (i in 0 until 90) { bx[i] = (noise(i) - 0.5f) * 200; by[i] = (noise(i, 1) - 0.5f) * 200; bvx[i] = 0f; bvy[i] = 0f }
+                ballsReady = true
+            }
+            val dt = (t - ballsAt).coerceIn(0f, 0.04f)
+            ballsAt = t
+            val gx = sin(Math.toRadians(tilt.toDouble())).toFloat() * 900f
+            val gy = 500f + sin(Math.toRadians(tiltY.toDouble())).toFloat() * 700f
+            val n = (12 + level * 78).toInt().coerceAtMost(90)
+            for (i in 0 until n) {
+                bvx[i] += gx * dt; bvy[i] += gy * dt
+                bvx[i] *= 0.995f; bvy[i] *= 0.995f
+                bx[i] += bvx[i] * dt; by[i] += bvy[i] * dt
+                val rr = 13f + (i % 3) * 3
+                val d = sqrt(bx[i] * bx[i] + by[i] * by[i])
+                if (d > r - rr) {
+                    val nx = bx[i] / d; val ny = by[i] / d
+                    bx[i] = nx * (r - rr); by[i] = ny * (r - rr)
+                    val dot = bvx[i] * nx + bvy[i] * ny
+                    if (dot > 0) { bvx[i] -= 1.7f * dot * nx; bvy[i] -= 1.7f * dot * ny }
+                }
+            }
+            p.circle(cx, cy, r + 8, Col.alpha(main, 0.25f), 6f)
+            for (i in 0 until n) {
+                val rr = 13f + (i % 3) * 3
+                p.circle(cx + bx[i], cy + by[i], rr, col(i / 90f))
+                p.circle(cx + bx[i] - rr * 0.3f, cy + by[i] - rr * 0.3f, rr * 0.35f, Col.alpha(Col.WHITE, 0.5f))
+            }
+        }
+        29 -> { // Küre içinde sıvı: yüzey yerçekimine dik kalır
+            val r = 200f
+            val a = Math.toRadians(tilt.toDouble()).toFloat()
+            val gx = sin(a); val gy = cos(a)
+            val d = (1 - 2 * level) * r * 0.98f
+            var y = -r
+            while (y < r) {
+                val hw = sqrt(maxOf(0f, r * r - y * y))
+                var x0 = -hw; var x1 = hw
+                // gx*x + gy*y >= d bölgesi
+                if (abs(gx) > 0.001f) {
+                    val edge = (d - gy * y) / gx
+                    if (gx > 0) x0 = maxOf(x0, edge) else x1 = minOf(x1, edge)
+                } else if (gy * y < d) { x0 = 1f; x1 = 0f }
+                if (x1 > x0) {
+                    val wave = sin(y / 30 + t * 3) * 4
+                    p.rect(cx + x0 + wave, cy + y, x1 - x0, 9f, col((y + r) / (2 * r)))
+                }
+                y += 8f
+            }
+            for (i in 0 until 10) {
+                val k = (t * 0.3f + noise(i)) % 1f
+                val bxx = (noise(i, 1) - 0.5f) * r
+                val byy = r * 0.6f - k * r * 1.2f
+                if (gx * bxx + gy * byy > d + 10) p.circle(cx + bxx, cy + byy, 4f + noise(i, 2) * 7, Col.alpha(Col.WHITE, 0.5f), 2f)
+            }
+            p.circle(cx, cy, r + 6, Col.WHITE, 8f)
+            p.arc(cx, cy, r + 22, -90f, 360f * level, main, 8f)
+        }
+        30 -> { // Paralaks yıldızlar: katmanlar eğimle kayar
+            for (layer in 0..3) {
+                val k = (layer + 1) / 4f
+                for (i in 0 until 40) {
+                    val x = (noise(i, layer) - 0.5f) * 520 + tilt * 5 * k
+                    val y = (noise(i, layer + 9) - 0.5f) * 520 + tiltY * 5 * k + (t * 8 * k) % 40
+                    p.circle(cx + x, cy + y, 1.5f + k * 3f, Col.alpha(col(noise(i, layer + 3)), 0.3f + 0.6f * k))
+                }
+            }
+            glow(p, cx + tilt * 2, cy + tiltY * 2, 100f, main, 1f)
+            p.circle(cx + tilt * 2, cy + tiltY * 2, 26f, Col.WHITE)
+            p.arc(cx, cy, 190f, -90f, 360f * level, col(0.4f), 12f)
+        }
+        31 -> { // Jiro küre: dönen tel kafes
+            val ry = Math.toRadians(tilt.toDouble()).toFloat() * 2.2f + t * 0.5f
+            val rx = Math.toRadians(tiltY.toDouble()).toFloat() * 2.2f + 0.4f
+            val r = 170f
+            fun pt(lat: Float, lon: Float): FloatArray {
+                val x = cos(lat) * sin(lon); val y = sin(lat); val z = cos(lat) * cos(lon)
+                val x1 = x * cos(ry) + z * sin(ry); val z1 = -x * sin(ry) + z * cos(ry)
+                val y2 = y * cos(rx) - z1 * sin(rx); val z2 = y * sin(rx) + z1 * cos(rx)
+                return floatArrayOf(cx + x1 * r, cy + y2 * r, z2)
+            }
+            val lit = (level * 9).toInt()
+            for (la in -4..4) {
+                val lat = la * PI.toFloat() / 10
+                var prev = pt(lat, 0f)
+                for (s in 1..36) {
+                    val cur = pt(lat, s * TAU / 36)
+                    val on = la + 4 < lit
+                    p.line(prev[0], prev[1], cur[0], cur[1], Col.alpha(if (on) col((la + 4) / 9f) else 0xFF5A5A62.toInt(), if (cur[2] > 0) 0.95f else 0.3f), if (cur[2] > 0) 4f else 2f)
+                    prev = cur
+                }
+            }
+            for (lo in 0 until 10) {
+                val lon = lo * TAU / 10
+                var prev = pt(-1.5f, lon)
+                for (s in 1..20) {
+                    val cur = pt(-1.5f + s * 3f / 20, lon)
+                    p.line(prev[0], prev[1], cur[0], cur[1], Col.alpha(main, if (cur[2] > 0) 0.7f else 0.2f), 2f)
+                    prev = cur
+                }
+            }
+        }
+        32 -> { // Cam damlaları: eğime doğru kayar
+            val gl = 330f
+            p.rect(cx - gl / 2, cy - 200, gl, 400f, Col.alpha(Col.WHITE, 0.06f), 28f)
+            p.rect(cx - gl / 2, cy + 200 - level * 400, gl, level * 400, Col.alpha(col(0.5f), 0.5f), 20f)
+            for (i in 0 until 16) {
+                val k = (t * (0.07f + noise(i) * 0.1f) + noise(i, 1)) % 1f
+                val x = cx - gl / 2 + 20 + noise(i, 2) * (gl - 40) + (tilt * 3 * k)
+                val y = cy - 190 + k * 380
+                for (tr in 0 until 8) p.circle(x - tilt * 0.9f * tr * 0.25f, y - tr * 7f, (7 + noise(i, 3) * 5) * (1 - tr / 9f), Col.alpha(Col.WHITE, 0.08f))
+                p.circle(x, y, 7 + noise(i, 3) * 5, Col.alpha(col(noise(i, 4)), 0.55f))
+                p.circle(x - 2, y - 3, 3f, Col.alpha(Col.WHITE, 0.8f))
+            }
+            p.rect(cx - gl / 2, cy - 200, gl, 400f, Col.WHITE, 28f, 6f)
+        }
+        33 -> { // Manyetik toz: eğimle hareket eden mıknatıs
+            val mx = cx + tilt * 5
+            val my = cy + tiltY * 5
+            for (i in 0 until 220) {
+                val x = cx + (noise(i) - 0.5f) * 440
+                val y = cy + (noise(i, 1) - 0.5f) * 440
+                val dx = mx - x; val dy = my - y
+                val d = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+                val len = (4f + 3000f / (d + 40f)).coerceAtMost(46f)
+                p.line(x, y, x + dx / d * len, y + dy / d * len, Col.alpha(col(i / 220f), 0.35f + 0.6f * (1 - (d / 330f).coerceIn(0f, 1f))), 3f)
+            }
+            glow(p, mx, my, 70f, main, 1.2f)
+            p.circle(mx, my, 20f, Col.WHITE)
+            p.arc(cx, cy, 210f, -90f, 360f * level, col(0.3f), 8f)
         }
         else -> { // Işık hızı
             val speed = 0.25f + level * 0.9f
@@ -470,7 +610,7 @@ internal fun drawMoreMusic(p: Painter, env: Env, style: Int, vw: Float, vh: Floa
             val y = ((t * (80 + v(i) * 380) + i * 53) % (vh + 80)) - 40
             p.text(if (i % 2 == 0) "♪" else "♫", x, y, 34f + v(i) * 36, hsv(i / 32f + t * 0.1f))
         }
-        else -> { // Spektrum ayna dairesel
+        32 -> { // Dairesel spektrum
             for (i in 0 until 96) {
                 val a = i * TAU / 96 - 1.57f
                 val sv = v(if (i < 48) i * 32 / 48 else (95 - i) * 32 / 48)
@@ -480,5 +620,134 @@ internal fun drawMoreMusic(p: Painter, env: Env, style: Int, vw: Float, vh: Floa
             }
             p.circle(cx, cy, 70 + bass * 24, Col.alpha(Col.WHITE, 0.85f))
         }
+        33 -> { // Parlayan halka (bloom)
+            val base = 100f + bass * 30
+            for (layer in 0..2) for (i in 0 until 120) {
+                val a = i * TAU / 120 - 1.57f
+                val sv = v(if (i < 60) i * 32 / 60 else (119 - i) * 32 / 60)
+                val len = 8 + sv * (160 - layer * 45)
+                p.line(cx + cos(a) * base, cy + sin(a) * base, cx + cos(a) * (base + len), cy + sin(a) * (base + len),
+                    Col.alpha(hsv(i / 120f + t * 0.05f + layer * 0.08f), 0.16f + layer * 0.3f), 14f - layer * 4)
+            }
+            glow(p, cx, cy, base * 1.4f, hsv(t * 0.1f), 0.9f)
+            p.circle(cx, cy, base - 6, Col.alpha(Col.WHITE, 0.9f), 4f)
+        }
+        34 -> { // Yansımalı neon çubuklar
+            val base = vh * 0.58f
+            for (i in 0 until 32) {
+                val x = inset + i * w / 32
+                val h = 8 + v(i) * base * 0.9f
+                val c = hsv(0.55f + i / 90f + t * 0.03f)
+                p.rect(x + 3, base - h, w / 32 - 6, h, Col.alpha(c, 0.35f), 6f)
+                p.rect(x + 3, base - h, w / 32 - 6, h, c, 6f, 3f)
+                p.rect(x + 1, base - h - 10, w / 32 - 2, 8f, Col.WHITE, 4f)
+                for (k in 0 until 6) p.rect(x + 3, base + 6 + k * (h / 6f) * 0.5f, w / 32 - 6, (h / 6f) * 0.4f, Col.alpha(c, 0.28f - k * 0.04f), 4f)
+            }
+            p.line(inset, base + 2, vw, base + 2, Col.alpha(Col.WHITE, 0.5f), 3f)
+        }
+        35 -> { // Plazma ağı
+            val cols = 16; val rows = 9
+            fun px(c: Int, r: Int) = inset + (c + 0.5f) * w / cols + sin(t * 1.5f + r * 0.8f + c * 0.3f) * 14 * (0.5f + v(c * 2))
+            fun py(c: Int, r: Int) = (r + 0.5f) * vh / rows + cos(t * 1.2f + c * 0.5f) * 12 * (0.5f + bass) - v(c * 2) * 30 * (r % 2)
+            for (r in 0 until rows) for (c in 0 until cols) {
+                val col = hsv((c + r) / 24f + t * 0.07f)
+                if (c + 1 < cols) p.line(px(c, r), py(c, r), px(c + 1, r), py(c + 1, r), Col.alpha(col, 0.6f), 3f)
+                if (r + 1 < rows) p.line(px(c, r), py(c, r), px(c, r + 1), py(c, r + 1), Col.alpha(col, 0.6f), 3f)
+                p.circle(px(c, r), py(c, r), 3f + v(c * 2) * 7, col)
+            }
+        }
+        36 -> { // Şehir silüeti
+            p.rect(inset, 0f, w, vh, hsv(0.7f + bass * 0.1f, 0.6f, 0.18f))
+            for (i in 0 until 22) {
+                val bw = w / 22
+                val h = 60 + v(i) * (vh * 0.7f)
+                val x = inset + i * bw
+                p.rect(x + 2, vh - h, bw - 4, h, 0xFF0A0A12.toInt())
+                for (wy in 0 until (h / 22).toInt()) for (wx in 0 until 2) if (noise(i * 31 + wy, wx + (t * 2).toInt() / 5) > 0.45f) p.rect(x + 8 + wx * (bw / 2 - 4), vh - h + 10 + wy * 22, bw / 2 - 12, 11f, Col.alpha(0xFFFFE08A.toInt(), 0.9f))
+            }
+            p.circle(inset + w * 0.8f, 90f, 40f + bass * 18, Col.alpha(0xFFF3F0DC.toInt(), 0.9f))
+        }
+        37 -> { // 3B dalga yüzeyi
+            val rows = 10; val cols = 24
+            for (r in rows - 1 downTo 0) for (c in 0 until cols - 1) {
+                val d0 = r / rows.toFloat(); val d1 = (r + 1) / rows.toFloat()
+                fun x(cc: Int, d: Float) = cx + (cc - cols / 2f) * (w / cols) * (0.45f + d * 0.75f)
+                fun y(cc: Int, d: Float, hh: Float) = vh * 0.35f + d * vh * 0.62f - hh * (60 + d * 120)
+                val h0 = v(c) * (1 - d0); val h1 = v(c + 1) * (1 - d0); val h2 = v(c + 1) * (1 - d1); val h3 = v(c) * (1 - d1)
+                p.poly(floatArrayOf(x(c, d0), y(c, d0, h0), x(c + 1, d0), y(c + 1, d0, h1), x(c + 1, d1), y(c + 1, d1, h2), x(c, d1), y(c, d1, h3)),
+                    hsv(0.62f - (h0 + h2) * 0.4f, 0.9f, 0.35f + d1 * 0.6f))
+            }
+        }
+        38 -> { // Kristal küre
+            val ry = t * 0.6f + bass; val rx = 0.5f
+            val r = 120f + bass * 70
+            fun pt(lat: Float, lon: Float, amp: Float): FloatArray {
+                val rr = r * (1 + amp * 0.4f)
+                val x = cos(lat) * sin(lon) * rr; val y = sin(lat) * rr; val z = cos(lat) * cos(lon) * rr
+                val x1 = x * cos(ry) + z * sin(ry); val z1 = -x * sin(ry) + z * cos(ry)
+                return floatArrayOf(cx + x1, cy + y * cos(rx) - z1 * sin(rx), y * sin(rx) + z1 * cos(rx))
+            }
+            for (la in -4..4) {
+                val lat = la * PI.toFloat() / 10
+                var prev = pt(lat, 0f, v(la + 4))
+                for (sIdx in 1..36) {
+                    val cur = pt(lat, sIdx * TAU / 36, v((la + 4) * 3 + sIdx / 4))
+                    p.line(prev[0], prev[1], cur[0], cur[1], Col.alpha(hsv((la + 4) / 9f + t * 0.1f), if (cur[2] > 0) 0.95f else 0.25f), if (cur[2] > 0) 4f else 2f)
+                    prev = cur
+                }
+            }
+        }
+        39 -> for (i in 0 until 180) { // Parçacık akışı
+            val k = (t * (0.08f + noise(i) * 0.12f) + noise(i, 1)) % 1f
+            val x = inset + k * w
+            val y = cy + sin(k * 9 + i * 0.7f + t) * (40 + v(i % 32) * 180) * (0.4f + noise(i, 2))
+            p.circle(x, y, 2f + v(i % 32) * 10, Col.alpha(hsv(noise(i, 3) + t * 0.06f), 0.4f + 0.5f * (1 - abs(k - 0.5f) * 2)))
+        }
+        40 -> { // Gezegen ve halkalar
+            for (i in 0 until 60) p.circle(inset + noise(i) * w, noise(i, 1) * vh, 1.5f, Col.alpha(Col.WHITE, 0.3f + 0.6f * abs(sin(t + i))))
+            val r = 90f + bass * 25
+            for (band in 0 until 6) p.arc(cx, cy, r - band * 14, 0f, 360f, hsv(0.08f + band * 0.03f, 0.7f, 0.9f - band * 0.08f), 14f)
+            for (ring in 0 until 4) {
+                var prev = floatArrayOf(0f, 0f)
+                for (sIdx in 0..60) {
+                    val a = sIdx * TAU / 60 + t * 0.2f
+                    val rr = r + 50 + ring * 20 + v(ring * 7) * 40
+                    val cur = floatArrayOf(cx + cos(a) * rr * 1.5f, cy + sin(a) * rr * 0.32f)
+                    if (sIdx > 0) p.line(prev[0], prev[1], cur[0], cur[1], Col.alpha(hsv(0.12f + ring * 0.05f), 0.8f), 5f)
+                    prev = cur
+                }
+            }
+            for (m in 0 until 3) { val a = t * (0.8f + m * 0.4f) + m * 2; p.circle(cx + cos(a) * (r + 140 + m * 30), cy + sin(a) * (r + 140 + m * 30) * 0.6f, 8f + v(m * 9) * 14, hsv(m / 3f + 0.5f)) }
+        }
+        41 -> { // Stereo dalga dolgusu
+            for (i in 0 until 110) {
+                val x = inset + i * w / 110
+                val h = 6 + v(i * 32 / 110) * (vh * 0.42f) * (0.6f + 0.4f * sin(i * 0.4f + t * 6))
+                p.line(x, cy - h, x, cy + h, Col.alpha(hsv(i / 110f + t * 0.08f), 0.9f), w / 110 + 1)
+                p.line(x, cy - h * 1.15f, x, cy - h, Col.WHITE, w / 110 + 1)
+                p.line(x, cy + h, x, cy + h * 1.15f, Col.WHITE, w / 110 + 1)
+            }
+        }
+        42 -> { // Kuantum yörüngeleri
+            glow(p, cx, cy, 70f + bass * 40, hsv(t * 0.1f), 1.2f)
+            p.circle(cx, cy, 16f + bass * 12, Col.WHITE)
+            for (o in 0 until 5) {
+                val tilt = o * PI.toFloat() / 5 + t * 0.1f
+                var prev = floatArrayOf(0f, 0f)
+                for (sIdx in 0..48) {
+                    val a = sIdx * TAU / 48
+                    val x = cos(a) * 230; val y = sin(a) * 70
+                    val cur = floatArrayOf(cx + x * cos(tilt) - y * sin(tilt), cy + x * sin(tilt) + y * cos(tilt))
+                    if (sIdx > 0) p.line(prev[0], prev[1], cur[0], cur[1], Col.alpha(hsv(o / 5f), 0.35f), 2f)
+                    prev = cur
+                }
+                val a = t * (1.4f + o * 0.35f + v(o * 6) * 2)
+                val x = cos(a) * 230; val y = sin(a) * 70
+                val ex = cx + x * cos(tilt) - y * sin(tilt); val ey = cy + x * sin(tilt) + y * cos(tilt)
+                glow(p, ex, ey, 26f + v(o * 6) * 26, hsv(o / 5f), 1f)
+                p.circle(ex, ey, 7f, Col.WHITE)
+            }
+        }
+        else -> {}
     }
 }

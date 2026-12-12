@@ -8,103 +8,6 @@ import kotlin.math.sin
 private const val W = Page.W
 private const val H = Page.H
 
-class WeatherPage : Page("hava", "Hava Durumu", "Canlı") {
-    override val fps get() = 30
-    override val full get() = true
-
-    companion object {
-        /** WMO hava kodu → 0 açık, 1 parçalı, 2 bulutlu, 3 sis, 4 yağmur, 5 kar, 6 fırtına. */
-        fun kind(code: Int) = when (code) {
-            0 -> 0
-            1, 2 -> 1
-            3 -> 2
-            45, 48 -> 3
-            in 51..67, in 80..82 -> 4
-            in 71..77, 85, 86 -> 5
-            in 95..99 -> 6
-            else -> 2
-        }
-        val NAMES = listOf("Açık", "Parçalı bulutlu", "Bulutlu", "Sisli", "Yağmurlu", "Karlı", "Fırtınalı")
-    }
-
-    private fun cloud(p: Painter, x: Float, y: Float, s: Float, color: Int) {
-        p.circle(x, y, 40 * s, color)
-        p.circle(x + 46 * s, y - 20 * s, 52 * s, color)
-        p.circle(x + 98 * s, y, 38 * s, color)
-        p.rect(x - 4 * s, y, 106 * s, 39 * s, color, 14 * s)
-    }
-
-    private fun scene(p: Painter, env: Env, kind: Int, day: Boolean, x: Float, y: Float, w: Float, h: Float) {
-        val t = env.uptime() / 1000f
-        p.rect(x, y, w, h, if (!day) 0xFF0B1230.toInt() else if (kind >= 3) 0xFF3A4757.toInt() else 0xFF1E6FC4.toInt(), 0f)
-        val sx = x + w - 130
-        if (kind <= 1) {
-            if (day) {
-                for (i in 0 until 12) {
-                    val a = i * PI.toFloat() / 6 + t * 0.4f
-                    p.line(sx + cos(a) * 82, 120 + sin(a) * 82, sx + cos(a) * (110 + 8 * sin(t * 3 + i)), 120 + sin(a) * (110 + 8 * sin(t * 3 + i)), Col.YELLOW, 10f)
-                }
-                p.circle(sx, 120f, 68f, Col.YELLOW)
-            } else {
-                for (i in 0 until 60) p.circle(x + noise(i) * w, y + noise(i, 1) * h, 2 + 2 * abs(sin(t + i)), Col.alpha(Col.WHITE, 0.4f + 0.6f * abs(sin(t + i * 2))))
-                p.circle(sx, 120f, 64f, 0xFFE8E8D0.toInt())
-                p.circle(sx + 28, 102f, 54f, 0xFF0B1230.toInt())
-            }
-        }
-        if (kind >= 1 && kind != 3) for (i in 0 until if (kind == 1) 3 else 6) {
-            val cx = x + ((t * (12 + i * 6) + i * 210) % (w + 250)) - 160
-            cloud(p, cx, 60f + (i % 3) * 55, 0.9f + (i % 2) * 0.4f, Col.alpha(if (kind >= 4) 0xFF9AA4B4.toInt() else Col.WHITE, 0.85f))
-        }
-        if (kind == 3) for (i in 0 until 8) p.rect(x + sin(t * 0.5f + i) * 80 - 60, 40f + i * 72, w + 120, 34f, Col.alpha(Col.WHITE, 0.18f), 17f)
-        if (kind == 4 || kind == 6) for (i in 0 until 90) {
-            val ry = (t * (500 + noise(i) * 300) + noise(i, 1) * 700) % (h + 40) - 20
-            val rx = x + noise(i, 2) * (w + 80) - ry * 0.12f
-            p.line(rx, ry, rx - 4, ry + 24, Col.alpha(Col.CYAN, 0.8f), 3f)
-        }
-        if (kind == 5) for (i in 0 until 80) {
-            val ry = (t * (40 + noise(i) * 70) + noise(i, 1) * 700) % (h + 20) - 10
-            p.circle(x + noise(i, 2) * w + sin(t + i) * 18, ry, 3 + noise(i, 3) * 5, Col.WHITE)
-        }
-        if (kind == 6 && (t % 3.3f) < 0.18f) {
-            p.rect(x, y, w, h, Col.alpha(Col.WHITE, 0.35f))
-            val bx = x + w * 0.55f
-            p.poly(floatArrayOf(bx, 120f, bx - 50, 290f, bx - 5, 290f, bx - 45, 430f, bx + 60, 250f, bx + 10, 250f, bx + 50, 120f), Col.YELLOW)
-        }
-    }
-
-    override fun tap(x: Float, y: Float, env: Env) {
-        env.putInt("hava.onizle", (env.getInt("hava.onizle", -1) + 2).mod(8) - 1)
-    }
-
-    override fun draw(p: Painter, env: Env) {
-        val w = env.weather()
-        val preview = env.getInt("hava.onizle", -1)
-        val kind = if (preview >= 0) preview else w?.let { kind(it.code) } ?: 1
-        scene(p, env, kind, w?.day ?: true, 0f, 0f, vw, vh)
-        val left = inset + 28
-        if (w == null) {
-            p.text(env.weatherError() ?: "Hava durumu alınıyor…", left, 300f, 30f, Col.WHITE, Align.LEFT, bold = true)
-            p.text("Telefondan şehir yazabilirsin", left, 350f, 26f, Col.WHITE, Align.LEFT)
-            return
-        }
-        p.text(w.city, left, 60f, 40f, Col.WHITE, Align.LEFT, bold = true)
-        p.text("${Math.round(w.temp)}°", left, 175f, 160f, Col.WHITE, Align.LEFT, bold = true)
-        p.text(if (preview >= 0) "Animasyon: ${NAMES[kind]}" else NAMES[kind], left, 285f, 36f, Col.WHITE, Align.LEFT)
-        p.text("Hissedilen ${Math.round(w.feels)}° · nem %${w.humidity} · rüzgâr ${Math.round(w.wind)}", left, 332f, 26f, Col.WHITE, Align.LEFT)
-        val step = (vw - inset - 40) / 5
-        p.rect(inset + 16, 372f, vw - inset - 32, 118f, Col.alpha(Col.BG, 0.45f), 26f)
-        val c = java.util.Calendar.getInstance().apply { timeInMillis = env.now() }
-        for ((i, d) in w.daily.take(5).withIndex()) {
-            val x = inset + 20 + step * i + step / 2
-            val name = if (i == 0) "Bugün" else SHORT_DAYS[(c.get(java.util.Calendar.DAY_OF_WEEK) - 1 + i) % 7]
-            p.text(name, x, 398f, 24f, Col.WHITE)
-            p.text(listOf("☀", "⛅", "☁", "≡", "☂", "❄", "⚡")[kind(d.first)], x, 432f, 34f, Col.WHITE)
-            p.text("${Math.round(d.second)}°/${Math.round(d.third)}°", x, 468f, 24f, Col.WHITE)
-        }
-        p.text("Open-Meteo", vw - 16, 24f, 18f, Col.alpha(Col.WHITE, 0.7f), Align.RIGHT)
-    }
-}
-
 /** Çalan müziğe göre ekolayzer ve ışık gösterileri. */
 class MusicShow : Page("ekolayzer", "Müzik Işık Gösterisi", "Canlı") {
     override val fps get() = 40
@@ -300,7 +203,8 @@ class MusicShow : Page("ekolayzer", "Müzik Işık Gösterisi", "Canlı") {
             "Spiral galaksi", "Kalp atışı", "Piyano", "Ateş", "Su halkaları", "Dişliler", "Yıldız patlaması", "Izgara yüzey", "Çift halka", "Kar taneleri",
             "Elmaslar", "Dijital yağmur", "Sinüs telleri", "Nabız ızgarası", "Işık hızı", "Yatay çubuklar", "Dalgalanan blob", "Zikzak şimşek",
             "Örümcek ağı", "Neon üçgenler", "Ayna çubuklar", "Konfeti", "Güneş doğuşu", "Gökkuşağı şeritleri", "Lazerler", "Kamera gözleri",
-            "Hücreler", "Sonsuzluk", "Yelpaze", "Aurora", "Piksel patlaması", "Nota yağmuru", "Dairesel spektrum")
+            "Hücreler", "Sonsuzluk", "Yelpaze", "Aurora", "Piksel patlaması", "Nota yağmuru", "Dairesel spektrum",
+            "Parlayan halka", "Yansımalı neon", "Plazma ağı", "Şehir silüeti", "3B dalga yüzeyi", "Kristal küre", "Parçacık akışı", "Gezegen", "Stereo dalga", "Kuantum")
     }
 }
 

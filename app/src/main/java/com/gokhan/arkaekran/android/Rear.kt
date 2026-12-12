@@ -30,6 +30,8 @@ object Rear {
 
     /** En son uyandırılma anı; boşta kalma süresi buradan da sayılır. */
     @Volatile var wokeAt = 0L
+    /** Arka ekrana taşınan başka uygulamanın paketi (görev numarası bulunamadıysa da bilinir). */
+    @Volatile var lentPkg: String? = null
     /** Arka ekrana taşınan başka uygulamanın görevi. */
     @Volatile var lentTask: String? = null
 
@@ -197,7 +199,10 @@ object Rear {
                     if (exec("am", "display", "move-stack", t.id, id.toString()) != null) t.id else null
                 }
             }
+            // Uygulama açıldı ama görev numarası okunamadıysa da düğmeler ve geri çekme çalışsın.
+            if (task == null && started != null) task = "-1"
             if (task == null) task = startAndMove(name, "$pkg/", id)
+            lentPkg = pkg
             if (task == null) toast(app, "Uygulama arka ekrana açılamadı") else lend(app, task)
         }
     }
@@ -235,7 +240,7 @@ object Rear {
         lentTask = null
         main.post { RearControls.hide() }
         shell.execute {
-            exec("am", "display", "move-stack", task, "0")
+            if (task != "-1") exec("am", "display", "move-stack", task, "0")
             restoreDensity(app)
         }
         if (reopen && KeeperService.running) show(app, quiet = true)
@@ -250,6 +255,10 @@ object Rear {
         val id = displayId(app)
         shell.execute {
             exec("input", "-d", id.toString(), "keyevent", "KEYCODE_WAKEUP")
+            if (task == "-1") {
+                main.post { RearControls.show(app) }
+                return@execute
+            }
             val here = tasks().firstOrNull { it.id == task }
             if (here == null) {
                 lentTask = null
@@ -268,9 +277,19 @@ object Rear {
         val app = context.applicationContext
         val task = lentTask ?: return
         shell.execute {
-            exec("input", "-d", displayId(app).toString(), "keyevent", "4")
-            Thread.sleep(600)
-            if (tasks().none { it.id == task }) main.post { bringBack(app, reopen = true) }
+            val id = displayId(app).toString()
+            val env = (app as App).env
+            // Yöntem: 0 tuş, 1 kenar hareketi (sistem geri hareketi), 2 önce tuş olmazsa hareket.
+            val method = env.get("geri.yontem", "0")
+            fun key() = exec("input", "-d", id, "keyevent", "4") != null
+            fun gesture() = exec("input", "-d", id, "swipe", "2", "300", "320", "300", "150") != null
+            when (method) {
+                "1" -> gesture()
+                "2" -> if (!key()) gesture()
+                else -> key()
+            }
+            Thread.sleep(700)
+            if (task != "-1" && tasks().none { it.id == task }) main.post { bringBack(app, reopen = true) }
         }
     }
 
@@ -279,7 +298,7 @@ object Rear {
         val app = context.applicationContext
         val task = lentTask
         shell.execute {
-            if (task != null) exec("am", "task", "remove", task) ?: exec("am", "display", "move-stack", task, "0")
+            if (task != null && task != "-1") exec("am", "task", "remove", task) ?: exec("am", "display", "move-stack", task, "0")
             main.post { bringBack(app, reopen = true) }
         }
     }

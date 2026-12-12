@@ -100,6 +100,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        simulation?.stop(env)
         Shizuku.removeRequestPermissionResultListener(permissionResult)
         Shizuku.removeBinderReceivedListener(binderArrived)
         super.onDestroy()
@@ -138,10 +139,49 @@ class MainActivity : Activity() {
         refresh()
     }
 
+    private var simulation: Deck? = null
+
+    /** Ana sayfadaki canlı arka ekran benzetimi: dokunulur, kaydırılır, sayfa seçilir. */
+    private fun simulator() {
+        simulation?.stop(env)
+        val deck = Deck(allPages(), persist = false)
+        deck.start(env)
+        simulation = deck
+        column.title("Arka ekran benzetimi — dokun, kaydır, dene", 13f)
+        val view = PanelView(this, deck, true)
+        val width = resources.displayMetrics.widthPixels - dp(36)
+        column.add(view, width * 596 / 976)
+        val row = LinearLayout(this)
+        fun small(label: String, weight: Float, action: () -> Unit) {
+            val b = Button(this)
+            b.text = label
+            b.isAllCaps = false
+            b.textSize = 14f
+            b.setTextColor(0xFFF5F5F7.toInt())
+            b.background = rounded(Col.DARK)
+            b.stateListAnimator = null
+            b.setOnClickListener { action(); view.invalidate() }
+            row.addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, weight).apply { marginEnd = dp(6) })
+        }
+        small("‹", 1f) { deck.step(-1, env) }
+        small("Sayfa seç", 2.4f) {
+            val categories = deck.pages.groupBy { it.category }
+            AlertDialog.Builder(this).setTitle("Kategori").setItems(categories.keys.toTypedArray()) { _, c ->
+                val pages = categories.values.toList()[c]
+                AlertDialog.Builder(this).setTitle(categories.keys.toList()[c])
+                    .setItems(pages.map { it.title }.toTypedArray()) { _, i -> deck.open(pages[i], env); view.invalidate() }.show()
+            }.show()
+        }
+        small("›", 1f) { deck.step(1, env) }
+        small("Arka ekranda aç", 2.6f) { run("sayfa:${deck.page.id}") }
+        column.add(row)
+    }
+
     private fun home() {
         column.title("Arka Ekran", 30f).setTypeface(null, Typeface.BOLD)
         column.title("Bu uygulama Gökhan Ergün tarafından yapılmıştır", 14f).setTextColor(env.accent)
         status = column.title("", 15f)
+        simulator()
         column.button("▶  Arka ekrana gönder", env.accent) {
             if (!Rear.ready()) askShizuku() else {
                 KeeperService.start(this)
@@ -335,11 +375,13 @@ class MainActivity : Activity() {
         column.toggle("Müzik çalınca ışık gösterisi kendiliğinden açılsın (bitince eski sayfaya dön)", "muzik.oto", "0")
         column.title("Hava durumu", 17f)
         column.field("Şehir", "hava.sehir", "İstanbul")
-        column.button("Hava durumunu yenile") {
+        column.choice("Hava animasyon teması", "hava.tema", 0, com.gokhan.arkaekran.core.WeatherPage.THEMES)
+        column.picker("Hava animasyonunu elle dene (normalde gerçek hava)", "hava.onizle", listOf(-1, 0, 1, 2, 3, 4, 5, 6), { if (it < 0) "Gerçek havaya göre" else com.gokhan.arkaekran.core.WeatherPage.NAMES[it] }, -1)
+        column.button("Hava durumunu yenile ve göster") {
             env.reloadWeather()
-            env.putInt("hava.onizle", -1)
             run("sayfa:hava")
         }
+        column.title("Hava verisi Open-Meteo'dan alınır (anahtarsız, ücretsiz). Hava animasyonu dokununca değişmez; gerçek duruma göre sabit kalır.", 13f)
         column.title("Bak Buraya!", 17f)
         column.toggle("Fotoğraf çekerken kendiliğinden ses çıkar", "bak.ses", "0")
         column.button("Dikkat çekici animasyonu göster") { run("sayfa:bakburaya") }
@@ -379,8 +421,9 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }
         column.choice("Mini başlatıcı yönü", "launcher.yon", 1, listOf("Otomatik (telefonu yan çevirince)", "Yatay", "Dikey (sağa yatık)", "Dikey (sola yatık)"))
-        column.choice("Mini başlatıcı alanı (arka ekranda iki parmakla da değişir)", "launcher.tam", 2, listOf("Kameralardan sonrası", "Bütün ekran", "Otomatik (yatay: kameradan sonra, dikey: tam)"))
+        column.choice("Mini başlatıcı alanı (arka ekranda iki parmakla da değişir)", "launcher.tam", 1, listOf("Kameralardan sonrası", "Bütün ekran", "Otomatik (yatay: kameradan sonra, dikey: tam)"))
         column.picker("Mini başlatıcı sütun sayısı", "launcher.sutun", listOf(0, 3, 4, 5, 6, 7, 8), { if (it == 0) "Otomatik" else "$it" }, 0)
+        column.choice("Sağdan çekince geri yöntemi (biri çalışmazsa diğerini dene)", "geri.yontem", 0, listOf("Geri tuşu", "Kenar hareketi (sistem geri hareketi)", "Önce tuş, olmazsa hareket"))
         column.picker("Arka ekranda açılan uygulamanın yoğunluğu (düşük = daha çok sığar)", "dpi", listOf(0, 200, 240, 280, 320, 380), { if (it == 0) "Değiştirme" else "$it" }, 240)
         column.title("Hızlı ayar kutucukları ve widget", 17f)
         column.button("“Arka Ekran” kutucuğunu panele ekle") { addTile(ToggleTile::class.java, "Arka Ekran") }

@@ -118,7 +118,7 @@ class MiniLauncher : Page("launcher", "Mini Başlatıcı", "Telefon") {
 
     /** 0 kameralardan sonrası, 1 bütün ekran, 2 otomatik (yatayda kameradan sonra, dikeyde tam). */
     private fun setup(env: Env, m: Int) {
-        wide = when (env.getInt("launcher.tam", 2)) { 1 -> true; 0 -> false; else -> m != 1 }
+        wide = when (env.getInt("launcher.tam", 1)) { 1 -> true; 0 -> false; else -> m != 1 }
     }
 
     override fun pinch(out: Boolean, env: Env) {

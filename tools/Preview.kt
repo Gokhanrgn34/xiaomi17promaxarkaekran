@@ -168,7 +168,8 @@ fun main(args: Array<String>) {
     for (i in Charge.STYLES.indices) { led.prefs["sarj.stil"] = "$i"; frames("sarj") }
     for (i in MusicShow.STYLES.indices) { led.prefs["muzik.stil"] = "$i"; frames("ekolayzer") }
     for (i in 0..5) { led.prefs["bak.sahne"] = "$i"; frames("bakburaya") }
-    for (i in 0..6) { led.prefs["hava.onizle"] = "$i"; frames("hava") }
+    for (th in 0..3) for (i in 0..6) { led.prefs["hava.tema"] = "$th"; led.prefs["hava.onizle"] = "$i"; frames("hava") }
+    led.prefs["hava.tema"] = "0"
     for (i in LENS_STYLES.indices) { led.prefs["lens.sus"] = "$i"; frames("dijital") }
     for (tam in 0..1) for (side in 0..1) { led.prefs["tam"] = "$tam"; led.prefs["kamera.sag"] = "$side"; for (id in listOf("led", "isiklar", "hava", "sarj", "slayt", "matrix", "fener")) frames(id) }
     led.prefs["tam"] = "1"; led.prefs["kamera.sag"] = "0"
@@ -233,8 +234,9 @@ fun main(args: Array<String>) {
     ImageIO.write(ledSheet, "png", File(out, "led-ornekler.png"))
 
     samples.clear()
-    for (m in listOf(8, 11, 13, 17, 19, 22, 25, 28, 31, 36, 41, 48)) shot("ekolayzer", mapOf("muzik.stil" to "$m"), 2500)
-    for (c in 16..27) shot("sarj", mapOf("sarj.stil" to "${28 + c}"), 2500)
+    for (m in listOf(50, 51, 52, 53, 54, 55, 56, 57, 58, 59)) shot("ekolayzer", mapOf("muzik.stil" to "$m"), 2500)
+    for (c in 28..33) shot("sarj", mapOf("sarj.stil" to "${34 + c}"), 2500)
+    for ((k, th) in listOf(4 to 0, 5 to 0, 6 to 0, 0 to 0, 4 to 1, 5 to 2, 1 to 3, 6 to 1)) shot("hava", mapOf("hava.onizle" to "$k", "hava.tema" to "$th"), 2600)
     val newSheet = BufferedImage(4 * 400, 6 * 250, BufferedImage.TYPE_INT_RGB)
     val ng = newSheet.createGraphics()
     ng.color = Color(60, 60, 66); ng.fillRect(0, 0, newSheet.width, newSheet.height)
