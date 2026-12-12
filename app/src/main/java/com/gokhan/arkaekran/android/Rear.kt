@@ -289,8 +289,17 @@ object Rear {
         shell.execute { exec("input", "-d", id.toString(), "keyevent", "KEYCODE_WAKEUP") }
     }
 
-    /** "Kapalı" durumdan çıkar ve ekranı yakar. */
+    /** Telefon ön yüzü yukarı, arka ekran masaya bakıyor (sensörle bulunur). */
+    @Volatile var facingTable = false
+
+    /** "Kapalı" durumdan çıkar ve ekranı yakar. Arka ekran masaya bakıyorsa (ve seçenek açıksa) hiçbir şey yakmaz. */
     fun wakeUp(context: Context) {
+        val env = (context.applicationContext as App).env
+        if (facingTable && env.get("duz.kapat", "1") == "1") {
+            sleeping = true
+            RearActivity.current?.get()?.refresh()
+            return
+        }
         sleeping = false
         wokeAt = SystemClock.elapsedRealtime()
         wake(context)

@@ -95,7 +95,7 @@ class KeeperService : Service(), SensorEventListener {
         if (env.get("acik", "0") == "1" && !Rear.sleeping) Rear.wake(this)
         if (!Rear.sleeping && Rear.isLit(this)) Stats.tick(env, BEAT)
         schedule()
-        watchFlat(env.getInt("duz.kapat", 0) == 1)
+        watchFlat(env.getInt("duz.kapat", 1) == 1)
         watchLight(env.get("parlaklik.oto", "0") == "1")
         if (Rear.lentTask != null) RearControls.dim(this)
     }
@@ -153,12 +153,16 @@ class KeeperService : Service(), SensorEventListener {
         val now = SystemClock.elapsedRealtime()
         if (flat) {
             if (flatSince == 0L) flatSince = now
-            if (now - flatSince > 2500 && !Rear.sleeping) {
-                sleptByFlat = true
-                Rear.sleep()
+            if (now - flatSince > 2500) {
+                Rear.facingTable = true
+                if (!Rear.sleeping) {
+                    sleptByFlat = true
+                    Rear.sleep()
+                }
             }
         } else if (z < 8.5f || abs(x) > 2.5f || abs(y) > 2.5f) {
             flatSince = 0
+            Rear.facingTable = false
             if (sleptByFlat) {
                 sleptByFlat = false
                 Rear.wakeUp(this)
