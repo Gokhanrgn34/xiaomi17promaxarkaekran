@@ -201,26 +201,25 @@ object Rear {
             if (!ready()) { openingUntil = 0; say("Shizuku çalışmıyor veya izin yok"); return@execute }
             if (component == null) { say("Başlatma bilgisi bulunamadı: $pkg"); return@execute }
             val id = displayId(app)
-            applyDensity(app)
             val name = component.flattenToString()
-            // Önce doğrudan arka ekranda tam ekran başlatılır; ön ekranda açıp taşımak takılmalara yol açıyordu.
-            val started = exec("am", "start", "--display", id.toString(), "--windowingMode", "1", "-n", name)
-                ?: exec("am", "start", "--display", id.toString(), "-n", name)
-            var task: String? = null
-            if (started != null) {
-                for (attempt in 0..1) {
-                    Thread.sleep(600)
-                    val found = tasks().filter { it.component.startsWith("$pkg/") }
-                    val onRear = found.firstOrNull { it.display == id }
-                    task = onRear?.id ?: found.firstOrNull()?.let { t ->
-                        if (exec("am", "display", "move-stack", t.id, id.toString()) != null) t.id else null
-                    }
+            // Eskiden çalışan yöntem: uygulamayı başlat, görevini bulup arka ekrana taşı.
+            fun find() = tasks().filter { it.component.startsWith("$pkg/") }
+            fun moveTo(t: Task): String? {
+                if (t.display == id) return t.id
+                return if (exec("am", "display", "move-stack", t.id, id.toString()) != null) t.id else null
+            }
+            var task: String? = find().firstOrNull()?.let { moveTo(it) }
+            if (task == null) {
+                if (exec("am", "start", "-n", name) == null) {
+                    // Bazı uygulamalar görev dışı başlatılamaz; doğrudan arka ekranda dene.
+                    exec("am", "start", "--display", id.toString(), "-n", name)
+                }
+                for (attempt in 0..7) {
+                    Thread.sleep(450)
+                    task = find().firstOrNull()?.let { moveTo(it) }
                     if (task != null) break
                 }
             }
-            // Ön ekranda açmayı hiç denemiyoruz: ön ekranda bir şey açılınca arka ekran kapanıyor.
-            // Başlatma komutu hata vermediyse görev numarası okunamasa da düğmeler ve geri çekme çalışsın.
-            if (task == null && started != null) task = "-1"
             lentPkg = pkg
             if (task == null) { openingUntil = 0; say("Açılamadı: $lastError", 7000) } else lend(app, task)
         }
