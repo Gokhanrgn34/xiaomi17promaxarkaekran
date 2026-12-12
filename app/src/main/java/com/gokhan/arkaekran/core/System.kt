@@ -72,6 +72,169 @@ class RearBrightness : Page("parlaklik", "Arka Ekran Parlaklığı", "Telefon") 
     }
 }
 
+/** Arka ekran için küçük başlatıcı: seçilen uygulama arka ekrana açılır. */
+class MiniLauncher : Page("launcher", "Mini Başlatıcı", "Telefon") {
+    override val full get() = true
+    override val alwaysFull get() = true
+    override val usesSwipe get() = true
+    override val usesDrag get() = true
+    override val needs get() = setOf(Need.TILT)
+    override val fps get() = if (moving()) 60 else 2
+
+    private var offset = 0f
+    private var velocity = 0f
+    private var lastAt = 0L
+    private var touchedAt = -10_000L
+    /** Otomatik yönde son seçilen dönüş (1 yatay, 2 ↻, 3 ↺); sürekli titremesin diye korunur. */
+    private var autoMode = 1
+    private var maxOffset = 0f
+
+    private fun moving() = abs(velocity) > 8f || lastAt - touchedAt < 250
+
+    private fun list(env: Env): List<AppInfo> {
+        val favorites = env.get("favori", "").split(',').filter { it.isNotEmpty() }
+        return env.apps().sortedBy { favorites.indexOf(it.pkg).let { i -> if (i < 0) 999 else i } }
+    }
+
+    /** 1 yatay, 2 dikey (sağa yatık), 3 dikey (sola yatık). */
+    private fun mode(env: Env): Int {
+        val chosen = env.getInt("launcher.yon", 1)
+        if (chosen != 0) return chosen
+        val roll = env.tilt()?.first
+        if (roll != null) autoMode = when {
+            roll > 55f -> 2
+            roll < -55f -> 3
+            abs(roll) < 35f -> 1
+            else -> autoMode
+        }
+        return autoMode
+    }
+
+    // Çalışma alanı (sayfa koordinatları) ve onun içinde dönmüş "sanal" alan.
+    private var wide = false
+    private val rx get() = if (wide) 0f else inset
+    private val rw get() = vw - rx
+    private val rh get() = if (vh > 500f && !wide) 498f else vh
+
+    /** 0 kameralardan sonrası, 1 bütün ekran, 2 otomatik (yatayda kameradan sonra, dikeyde tam). */
+    private fun setup(env: Env, m: Int) {
+        wide = when (env.getInt("launcher.tam", 1)) { 1 -> true; 0 -> false; else -> m != 1 }
+    }
+
+    override fun pinch(out: Boolean, env: Env) {
+        env.putInt("launcher.tam", if (out) 1 else 0)
+        env.vibrate(20)
+    }
+
+    private fun virtualSize(m: Int) = if (m == 1) rw to rh else rh to rw
+
+    private fun layout(env: Env, m: Int): FloatArray {
+        val (w, h) = virtualSize(m)
+        val auto = env.getInt("launcher.sutun", 0)
+        val cols = if (auto > 0) auto else maxOf(3, (w / 104f).toInt())
+        val cell = w / cols
+        val icon = minOf(cell - 18f, 76f)
+        val rowH = icon + 46f
+        return floatArrayOf(cols.toFloat(), cell, icon, rowH, w, h)
+    }
+
+    override fun draw(p: Painter, env: Env) {
+        val dt = if (lastAt == 0L) 0f else ((env.uptime() - lastAt) / 1000f).coerceIn(0f, 0.08f)
+        lastAt = env.uptime()
+        if (velocity != 0f) {
+            offset += velocity * dt
+            velocity *= Math.exp(-3.2 * dt).toFloat()
+            if (abs(velocity) < 8f) velocity = 0f
+        }
+        val apps = list(env)
+        val m = mode(env)
+        setup(env, m)
+        val l = layout(env, m)
+        val cols = l[0]; val cell = l[1]; val icon = l[2]; val rowH = l[3]; val w = l[4]; val h = l[5]
+        val top = 46f
+        val rows = (apps.size + cols.toInt() - 1) / cols.toInt()
+        maxOffset = maxOf(0f, rows * rowH - (h - top) + 8f)
+        if (offset < 0f) { offset = 0f; velocity = 0f }
+        if (offset > maxOffset) { offset = maxOffset; velocity = 0f }
+
+        p.save()
+        p.translate(rx, 0f)
+        p.clip(0f, 0f, rw, rh)
+        when (m) {
+            2 -> { p.translate(rh, 0f); p.rotate(90f, 0f, 0f) }
+            3 -> { p.translate(0f, rw); p.rotate(-90f, 0f, 0f) }
+        }
+        p.text(hm(cal(env)), 14f, 22f, 32f, Col.WHITE, Align.LEFT, bold = true)
+        p.text("%${env.battery().level}", w - 14, 22f, 28f, Col.WHITE, Align.RIGHT)
+        if (apps.isEmpty()) {
+            p.text("Uygulama listesi alınamadı", w / 2, h / 2, 28f, Col.GRAY)
+        } else {
+            p.save()
+            p.clip(0f, top, w, h - top)
+            val c = cols.toInt()
+            for ((i, app) in apps.withIndex()) {
+                val y = top + (i / c) * rowH - offset
+                if (y > h || y + rowH < top) continue
+                val x = (i % c) * cell + (cell - icon) / 2
+                if (!p.icon("app:${app.pkg}", x, y + 4, icon)) {
+                    p.rect(x, y + 4, icon, icon, Col.ACCENTS[Math.floorMod(app.pkg.hashCode(), 7)], icon / 3.5f)
+                    p.text(app.label.take(1), x + icon / 2, y + 4 + icon / 2, icon / 2, Col.BG, bold = true)
+                }
+                p.text(fit(p, app.label, 19f, cell - 4), (i % c) * cell + cell / 2, y + icon + 26f, 19f, Col.WHITE)
+            }
+            p.restore()
+            // Kaydırma çubuğu
+            if (maxOffset > 0) {
+                val track = h - top - 8
+                val bar = maxOf(30f, track * (h - top) / (rows * rowH))
+                p.rect(w - 5, top + 4 + (track - bar) * offset / maxOffset, 3f, bar, Col.alpha(Col.WHITE, 0.35f), 2f)
+            }
+        }
+        p.restore()
+    }
+
+    /** Panel koordinatını (sayfa koordinatı) sanal alana çevirir. */
+    private fun toVirtual(x: Float, y: Float, m: Int): Pair<Float, Float> = when (m) {
+        2 -> y to (rx + rh - x)
+        3 -> (rh - y) to (x - rx)
+        else -> (x - rx) to y
+    }
+
+    override fun tap(x: Float, y: Float, env: Env) {
+        if (abs(velocity) > 250f) { velocity = 0f; return }
+        val apps = list(env)
+        val m = mode(env)
+        setup(env, m)
+        val l = layout(env, m)
+        val (u, v) = toVirtual(x, y, m)
+        if (v < 46f || u < 0f || u >= l[4]) return
+        val c = l[0].toInt()
+        val row = ((v - 46f + offset) / l[3]).toInt()
+        val i = row * c + (u / l[1]).toInt()
+        val app = apps.getOrNull(i) ?: return
+        env.vibrate(30)
+        env.action("uygulama:${app.pkg}")
+    }
+
+    override fun drag(dx: Float, dy: Float, env: Env) {
+        touchedAt = env.uptime(); lastAt = touchedAt
+        velocity = 0f
+        offset += when (mode(env)) { 2 -> -dx; 3 -> dx; else -> dy }
+        offset = offset.coerceIn(-40f, maxOffset + 40f)
+    }
+
+    override fun fling(vx: Float, vy: Float, env: Env) {
+        val v = when (mode(env)) { 2 -> vx; 3 -> -vx; else -> -vy }
+        // Parmak titremesinden doğan küçük hızlar fırlatma sayılmaz.
+        if (abs(v) < 500f) { velocity = 0f; return }
+        velocity = v.coerceIn(-6000f, 6000f)
+        if (offset < 0f || offset > maxOffset) velocity = 0f
+        lastAt = env.uptime()
+    }
+
+    override fun swipe(dir: Dir, env: Env) {}
+}
+
 /** Instagram, Wi-Fi, IBAN gibi bilgileri karekodla gösterir. */
 class QrPage : Page("qr", "QR Kartvizit", "Kartım") {
     private var index = 0

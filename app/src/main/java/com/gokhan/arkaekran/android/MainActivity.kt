@@ -414,6 +414,7 @@ class MainActivity : Activity() {
 
     private fun appsSection() {
         column.title("Uygulamayı arka ekrana almak Shizuku ister ve HyperOS sürümüne göre değişebilir.", 13f)
+        column.button("Mini başlatıcıyı arka ekranda aç", env.accent) { run("sayfa:launcher") }
         column.button("Son uygulama açma günlüğü (sorun olursa bana gönder)") {
             val tv = android.widget.TextView(this).apply { setTextIsSelectable(true); setPadding(40, 20, 40, 20); text = Rear.log.ifEmpty { "Henüz kayıt yok" } }
             AlertDialog.Builder(this).setTitle("Açma günlüğü").setView(tv).setPositiveButton("Tamam", null).show()
@@ -423,6 +424,9 @@ class MainActivity : Activity() {
         column.button("Arka ekran düğmeleri izni (üstte gösterme)") {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }
+        column.choice("Mini başlatıcı yönü", "launcher.yon", 1, listOf("Otomatik (telefonu yan çevirince)", "Yatay", "Dikey (sağa yatık)", "Dikey (sola yatık)"))
+        column.choice("Mini başlatıcı alanı (arka ekranda iki parmakla da değişir)", "launcher.tam", 1, listOf("Kameralardan sonrası", "Bütün ekran", "Otomatik (yatay: kameradan sonra, dikey: tam)"))
+        column.picker("Mini başlatıcı sütun sayısı", "launcher.sutun", listOf(0, 3, 4, 5, 6, 7, 8), { if (it == 0) "Otomatik" else "$it" }, 0)
         column.choice("Sağdan çekince geri yöntemi (biri çalışmazsa diğerini dene)", "geri.yontem", 0, listOf("Geri tuşu", "Kenar hareketi (sistem geri hareketi)", "Önce tuş, olmazsa hareket"))
         column.picker("Arka ekranda açılan uygulamanın yoğunluğu (düşük = daha çok sığar)", "dpi", listOf(0, 200, 240, 280, 320, 380), { if (it == 0) "Değiştirme" else "$it" }, 240)
         column.title("Hızlı ayar kutucukları ve widget", 17f)

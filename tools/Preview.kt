@@ -200,6 +200,35 @@ fun main(args: Array<String>) {
     val demo = FakeEnv()
     demo.prefs["gecis.acik"] = "0"; demo.prefs["led.yazi"] = "GÜNAYDIN ŞAHİN"
     val dd = Deck(allPages()); dd.start(demo)
+    // Mini başlatıcı: her yönde ve alanda simgelere dokununca uygulama açılmalı; sürükleme sonrası da.
+    for (yon in 1..3) for (tam in 0..2) for (kam in 0..1) {
+        val e = object : FakeEnv() { override fun apps() = (1..80).map { AppInfo("p$it", "Uygulama $it") } }
+        e.prefs["launcher.yon"] = "$yon"; e.prefs["launcher.tam"] = "$tam"; e.prefs["kamera.sag"] = "$kam"
+        val d = Deck(allPages())
+        d.start(e)
+        d.open(d.pages.first { it.id == "launcher" }, e)
+        e.clock += 20_000
+        fun scan(): Set<String> {
+            val painter = AwtPainter(BufferedImage(976, 596, BufferedImage.TYPE_INT_ARGB).createGraphics())
+            d.draw(painter, e)
+            e.actions.clear()
+            val hit = HashSet<String>()
+            var y = 40f
+            while (y < 480f) { var x = 5f; while (x < 970f) { d.tap(x, y, e); hit.addAll(e.actions); e.actions.clear(); x += 12f }; y += 12f }
+            return hit
+        }
+        val first = scan()
+        check(first.size >= 8 && first.all { it.startsWith("uygulama:p") }, "başlatıcı dokunma yön=$yon tam=$tam kamera=$kam: ${first.size} uygulama")
+        // Küçük titreme sonrası dokunma yutulmamalı
+        val page = d.page
+        page.drag(0f, 3f, e); page.fling(0f, 200f, e)
+        val again = scan()
+        check(again.size >= 8, "titreme sonrası dokunma yön=$yon tam=$tam: ${again.size}")
+        // Kaydırınca farklı uygulamalar görünmeli
+        val dxs = if (yon == 3) 400f else -400f; page.drag(dxs, 400f, e); page.drag(dxs, 400f, e)
+        val scrolled = scan()
+        check(scrolled.any { it !in first }, "kaydırma yön=$yon tam=$tam")
+    }
     val samples = ArrayList<BufferedImage>()
     fun shot(id: String, set: Map<String, String>, ms: Long) {
         demo.prefs.putAll(set)
@@ -216,6 +245,9 @@ fun main(args: Array<String>) {
     shot("bakburaya", mapOf("bak.sahne" to "1"), 2500)
     shot("bakburaya", mapOf("bak.sahne" to "2"), 2500)
     shot("kontrolpaneli", mapOf(), 100)
+    shot("launcher", mapOf(), 100)
+    shot("launcher", mapOf("launcher.yon" to "2"), 100)
+    shot("launcher", mapOf("launcher.yon" to "1"), 100)
     shot("bildirim", mapOf(), 100)
     shot("tetris", mapOf(), 100)
     shot("dijital", mapOf("lens.sus" to "3"), 100)
