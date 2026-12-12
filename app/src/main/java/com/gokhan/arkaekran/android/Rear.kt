@@ -254,7 +254,7 @@ object Rear {
             exec("cmd", "statusbar", "collapse")
             Thread.sleep(500)
             val top = tasks().firstOrNull {
-                it.display == 0 && it.visible && !it.component.startsWith(app.packageName) &&
+                it.display <= 0 && it.visible && !it.component.startsWith(app.packageName) &&
                     "launcher" !in it.component.lowercase() && !it.component.startsWith("com.miui.home")
             }
             if (top == null || exec("am", "display", "move-stack", top.id, displayId(app).toString()) == null) {
