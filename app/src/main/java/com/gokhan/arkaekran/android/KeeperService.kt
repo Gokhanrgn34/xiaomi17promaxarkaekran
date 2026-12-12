@@ -119,7 +119,8 @@ class KeeperService : Service(), SensorEventListener {
                 sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
             }
         } else {
-            sensors.unregisterListener(this)
+            sensors.unregisterListener(this, sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER))
+            Rear.facingTable = false
         }
     }
 
