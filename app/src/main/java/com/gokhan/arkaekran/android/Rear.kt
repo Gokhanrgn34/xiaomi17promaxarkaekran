@@ -196,7 +196,6 @@ object Rear {
         shell.execute {
             if (!ready()) { say("Shizuku çalışmıyor veya izin yok"); return@execute }
             if (component == null) { say("Başlatma bilgisi bulunamadı: $pkg"); return@execute }
-            say("Açılıyor…", 6000)
             val id = displayId(app)
             applyDensity(app)
             val name = component.flattenToString()
@@ -215,12 +214,11 @@ object Rear {
                     if (task != null) break
                 }
             }
-            // Görev bulunamadıysa uygulamayı ön ekranda açıp arkaya taşımayı dene (eski yöntem).
-            if (task == null) task = startAndMove(name, "$pkg/", id)
-            // O da olmadıysa ama başlatma komutu hata vermediyse düğmeler ve geri çekme yine çalışsın.
+            // Ön ekranda açmayı hiç denemiyoruz: ön ekranda bir şey açılınca arka ekran kapanıyor.
+            // Başlatma komutu hata vermediyse görev numarası okunamasa da düğmeler ve geri çekme çalışsın.
             if (task == null && started != null) task = "-1"
             lentPkg = pkg
-            if (task == null) say("Açılamadı: $lastError", 7000) else { notice = ""; lend(app, task) }
+            if (task == null) say("Açılamadı: $lastError", 7000) else lend(app, task)
         }
     }
 
