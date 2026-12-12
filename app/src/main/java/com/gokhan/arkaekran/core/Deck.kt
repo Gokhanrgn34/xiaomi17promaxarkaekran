@@ -12,7 +12,7 @@ fun allPages(): List<Page> = listOf(
     ChargePage(), BatteryPage(), UsagePage(), SystemPage(),
     WeatherPage(), MusicShow(), AttentionPage(),
     Slideshow(), GalleryPage(),
-    QrPage(), EmergencyPage(), NameCard(), AboutPage(),
+    QrPage(), EmergencyPage(), NameCard(),
     Stopwatch(), Countdown(), Pomodoro(), Calculator(), Flashlight(), CompassPage(), Level(), Speedometer(), Steps(), LightMeter(),
     Tally("zikir", "Zikirmatik", 33), Tally("sayi", "Sayaç", 0), Scoreboard(), Metronome(), TapTempo(), Ruler(), Tip(),
     Snake(), Game2048(), TicTacToe(), Memory(), Flappy(), Breakout(), Mines(), SlidingPuzzle(), Simon(), Reaction(),

@@ -13,11 +13,12 @@ object Charge {
     val SHAPES = listOf(
         "Halka", "Sıvı", "Pil", "Baloncuk", "Şimşek", "Parçacık", "Yörünge", "Bloklar", "Dalga", "LED sütun",
         "Spiral", "Kalp", "Roket", "Çay bardağı", "Gösterge", "Yıldızlar",
+        "Plazma küresi", "Enerji çekirdeği", "DNA", "Galaksi", "Pil hücreleri", "Devre", "Hologram", "Reaktör", "Dalga tankı", "Radar", "Yıldırım ağı", "Işık hızı",
     )
     val PALETTES = listOf("Yeşil", "Neon", "Gökkuşağı")
     val STYLES: List<String> = PALETTES.flatMap { palette -> SHAPES.map { "$it · $palette" } }
 
-    private fun color(palette: Int, i: Float, t: Float): Int = when (palette) {
+    internal fun color(palette: Int, i: Float, t: Float): Int = when (palette) {
         0 -> hsv(0.28f + 0.08f * sin(i * 3), 0.85f)
         1 -> hsv(0.52f + 0.33f * (0.5f + 0.5f * sin(i * 4 + t)), 0.9f)
         else -> hsv(i + t * 0.15f)
@@ -164,7 +165,7 @@ object Charge {
                 p.line(cx, cy + 40, cx + cos(a) * 170, cy + 40 + sin(a) * 170, Col.WHITE, 10f)
                 p.circle(cx, cy + 40, 24f, Col.WHITE)
             }
-            else -> for (i in 0 until 60) {
+            else -> if (shape >= 16) drawMoreCharge(p, shape, pal, cx, cy, level, t, tilt, main) else for (i in 0 until 60) {
                 val k = (noise(i) + t * 0.1f) % 1f
                 val r = 4 + 9 * abs(sin(t * 2 + i))
                 val x = cx - 220 + noise(i, 1) * 440

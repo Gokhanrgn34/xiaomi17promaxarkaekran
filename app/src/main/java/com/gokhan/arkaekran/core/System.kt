@@ -308,15 +308,3 @@ class EmergencyPage : Page("acil", "Acil Durum Bilgisi", "Kartım") {
         }
     }
 }
-
-class AboutPage : Page("hakkinda", "Hakkında", "Kartım") {
-    override val fps get() = 30
-    override fun draw(p: Painter, env: Env) {
-        val t = env.uptime() / 1000f
-        for (i in 0 until 40) p.circle(noise(i) * W, (noise(i, 1) * H + t * (10 + noise(i, 2) * 30)) % H, 2 + noise(i, 3) * 3, Col.alpha(env.accent, 0.5f))
-        p.text("Arka Ekran", W / 2, 150f, 72f, Col.WHITE, bold = true)
-        p.text("bu uygulama", W / 2, 245f, 30f, Col.GRAY)
-        p.text("Gökhan Ergün", W / 2, 310f, 66f, hsv(t * 0.08f, 0.7f), bold = true)
-        p.text("tarafından", W / 2, 375f, 30f, Col.GRAY)
-    }
-}

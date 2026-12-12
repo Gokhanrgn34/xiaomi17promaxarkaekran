@@ -140,9 +140,8 @@ class MainActivity : Activity() {
 
     private fun home() {
         column.title("Arka Ekran", 30f).setTypeface(null, Typeface.BOLD)
-        column.title("Gökhan Ergün tarafından", 14f).setTextColor(env.accent)
+        column.title("Bu uygulama Gökhan Ergün tarafından yapılmıştır", 14f).setTextColor(env.accent)
         status = column.title("", 15f)
-        column.preview("hakkinda")
         column.button("▶  Arka ekrana gönder", env.accent) {
             if (!Rear.ready()) askShizuku() else {
                 KeeperService.start(this)
@@ -430,7 +429,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }
         column.title("Hakkında", 17f)
-        column.title("Arka Ekran\nBu uygulama Gökhan Ergün tarafından.\nHava durumu: Open-Meteo.com", 15f)
+        column.title("Arka Ekran\nBu uygulama Gökhan Ergün tarafından yapılmıştır.\nHava durumu: Open-Meteo.com", 15f)
     }
 
     // ---- yardımcılar ----

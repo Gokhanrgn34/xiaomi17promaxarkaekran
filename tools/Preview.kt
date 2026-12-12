@@ -232,6 +232,16 @@ fun main(args: Array<String>) {
     lg.dispose()
     ImageIO.write(ledSheet, "png", File(out, "led-ornekler.png"))
 
+    samples.clear()
+    for (m in listOf(8, 11, 13, 17, 19, 22, 25, 28, 31, 36, 41, 48)) shot("ekolayzer", mapOf("muzik.stil" to "$m"), 2500)
+    for (c in 16..27) shot("sarj", mapOf("sarj.stil" to "${28 + c}"), 2500)
+    val newSheet = BufferedImage(4 * 400, 6 * 250, BufferedImage.TYPE_INT_RGB)
+    val ng = newSheet.createGraphics()
+    ng.color = Color(60, 60, 66); ng.fillRect(0, 0, newSheet.width, newSheet.height)
+    for ((i, img) in samples.withIndex()) ng.drawImage(img, i % 4 * 400 + 6, i / 4 * 250 + 4, 388, 237, null)
+    ng.dispose()
+    ImageIO.write(newSheet, "png", File(out, "yeni-ornekler.png"))
+
     // Temiz önizlemeler
     val clean = FakeEnv()
     clean.prefs["gecis.acik"] = "0"; clean.prefs["sarj.acik"] = "0"; clean.prefs["kontrol"] = "1"

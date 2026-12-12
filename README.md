@@ -1,6 +1,6 @@
 # Arka Ekran — Xiaomi 17 Pro Max
 
-Telefonun arka ekranı için tek uygulamada 63 mini uygulama.
+Telefonun arka ekranı için tek uygulamada 84 sayfa. Bu uygulama Gökhan Ergün tarafından yapılmıştır.
 
 ![Önizleme](docs/onizleme.png)
 
