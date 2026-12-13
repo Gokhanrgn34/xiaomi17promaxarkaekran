@@ -318,6 +318,9 @@ object Rear {
         val task = lentTask ?: return
         val id = displayId(app)
         shell.execute {
+            // Ön ekranda kamera açıksa (veya ön ekranda görünür bir uygulama varsa) hiçbir şeyi arka ekrana taşıma.
+            val front = tasks().filter { it.display <= 0 && it.visible && !it.component.startsWith(app.packageName) }
+            if (front.any { "camera" in it.component.lowercase() }) return@execute
             exec("input", "-d", id.toString(), "keyevent", "KEYCODE_WAKEUP")
             if (task == "-1") {
                 main.post { RearControls.show(app) }
@@ -329,8 +332,8 @@ object Rear {
                 main.post { RearControls.hide() }
                 restoreDensity(app)
             } else {
-                // Görev başka ekrana kaymışsa veya arkaya düşmüşse yeniden arka ekrana alınır.
-                exec("am", "display", "move-stack", task, id.toString())
+                // Yalnızca görev gerçekten ön ekrana kaymışsa yeniden arka ekrana alınır.
+                if (here.display != id) exec("am", "display", "move-stack", here.root, id.toString())
                 main.post { RearControls.show(app) }
             }
         }
