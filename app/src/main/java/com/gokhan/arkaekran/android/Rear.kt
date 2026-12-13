@@ -130,7 +130,7 @@ object Rear {
                 return@execute
             }
             // Ön ekranda kamera açıkken Xiaomi'nin "arka ekrana kaydır" özelliğine karışma.
-            if (quiet && tasks().any { it.display <= 0 && it.visible && "camera" in it.component.lowercase() }) return@execute
+            if (quiet && cameraActive()) return@execute
             var ok = exec("am", "start", "--display", id.toString(), "-n", component) != null
             if (!ok) ok = startAndMove(component, RearActivity::class.java.simpleName, id) != null
             if (ok) {
@@ -141,6 +141,14 @@ object Rear {
             } else if (!quiet) {
                 toast(app, "Arka ekrana açılamadı. Telefonun kilidini açıp tekrar dene.")
             }
+        }
+    }
+
+    /** Herhangi bir ekranda kamera uygulaması şu an öndeyse true (Xiaomi'nin kamera geçişine karışmamak için). */
+    private fun cameraActive(): Boolean {
+        val out = exec("dumpsys", "activity", "activities") ?: return false
+        return out.lineSequence().any {
+            ("ResumedActivity" in it || "topResumedActivity" in it || "mFocusedApp" in it) && "camera" in it.lowercase()
         }
     }
 
@@ -321,8 +329,7 @@ object Rear {
         val id = displayId(app)
         shell.execute {
             // Ön ekranda kamera açıksa (veya ön ekranda görünür bir uygulama varsa) hiçbir şeyi arka ekrana taşıma.
-            val front = tasks().filter { it.display <= 0 && it.visible && !it.component.startsWith(app.packageName) }
-            if (front.any { "camera" in it.component.lowercase() }) return@execute
+            if (cameraActive()) return@execute
             exec("input", "-d", id.toString(), "keyevent", "KEYCODE_WAKEUP")
             if (task == "-1") {
                 main.post { RearControls.show(app) }
