@@ -129,12 +129,14 @@ object Rear {
                 if (!quiet) toast(app, "Shizuku çalışmıyor veya izin verilmemiş")
                 return@execute
             }
+            // Ön ekranda kamera açıkken Xiaomi'nin "arka ekrana kaydır" özelliğine karışma.
+            if (quiet && tasks().any { it.display <= 0 && it.visible && "camera" in it.component.lowercase() }) return@execute
             var ok = exec("am", "start", "--display", id.toString(), "-n", component) != null
             if (!ok) ok = startAndMove(component, RearActivity::class.java.simpleName, id) != null
             if (ok) {
                 // Xiaomi'nin arka ekran uygulaması bir kez yeniden başlatılır; böylece başlatıcısı
                 // ekran karardığında penceremizin üstüne geri gelmez.
-                exec("am", "force-stop", XIAOMI)
+                if (!quiet) exec("am", "force-stop", XIAOMI)
                 exec("input", "-d", id.toString(), "keyevent", "KEYCODE_WAKEUP")
             } else if (!quiet) {
                 toast(app, "Arka ekrana açılamadı. Telefonun kilidini açıp tekrar dene.")
