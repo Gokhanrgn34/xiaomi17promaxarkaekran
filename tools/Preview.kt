@@ -75,6 +75,7 @@ open class FakeEnv : Env {
     override fun qr(text: String) = Array(25) { r -> BooleanArray(25) { c -> (r * 31 + c * 17 + r * c) % 3 == 0 } }
     override fun apps() = (1..23).map { AppInfo("p$it", "Uygulama $it") }
     override fun action(command: String) { actions.add(command) }
+    override fun callAction(action: String) { actions.add(action) }
     override fun usage() = Usage(47, 1310, 58, 9, listOf(30, 55, 20, 80, 45, 62, 47))
     override fun stats() = SystemStats(6_800_000_000, 12_000_000_000, 190_000_000_000, 512_000_000_000, 93_000_000)
     override fun notifications() = listOf(Note("WhatsApp", "Ayşe", "Akşam görüşelim mi?", 1_791_630_900_000L, "a", "com.whatsapp", true), Note("Takvim", "Toplantı", "15:00 proje görüşmesi", 1_791_630_800_000L, "b", "takvim"))
@@ -188,6 +189,29 @@ fun main(args: Array<String>) {
     led.prefs["rutin.acik"] = "0"
     // Arama ekranı ve şarj uyarısı
     led.ringing = Call("c", "Annem", "Telefon", true); render { rd.draw(it, led) }; rd.tap(Panel.pageX(led) + 480, 430f, led); led.ringing = null
+    // Konuşma ekranı: 6 görsel, düğmeler 3 sn sonra gizlenir, dokununca geri gelir, işlemler iletilir
+    run {
+        val cd = Deck(allPages()); cd.start(led)
+        led.ringing = Call("k", "Gökhan Ergün", "WhatsApp", false)
+        for (v in 0..5) { led.prefs["arama.gorsel"] = v.toString(); for (i in 0 until 5) { led.clock += 200; render { cd.draw(it, led) } } }
+        val sheet = BufferedImage(976 * 2, 596 * 3, BufferedImage.TYPE_INT_RGB)
+        val sg = sheet.createGraphics()
+        for (v in 0..5) { led.prefs["arama.gorsel"] = v.toString(); led.clock += 200; cd.tap(Panel.pageX(led) + 320, Panel.PAGE_Y + 200f, led); for (k in 0 until 6) { led.clock += 50; render { cd.draw(it, led) } }; led.ringing = Call("k", "Gökhan Ergün", "WhatsApp", false); val img = render { cd.draw(it, led) }; sg.drawImage(img, (v % 2) * 976, (v / 2) * 596, null) }
+        sg.dispose(); ImageIO.write(sheet, "png", File("/tmp/claude-0/arama.png"))
+        led.prefs["arama.gorsel"] = "1"
+        led.actions.clear()
+        val px = Panel.pageX(led)
+        cd.tap(px + 320, Panel.PAGE_Y + 200f, led) // gizli düğmeleri getirir
+        cd.tap(px + 520, Panel.PAGE_Y + 430f, led); check(led.actions.lastOrNull() == "kapat", "bitir düğmesi")
+        cd.tap(px + 120, Panel.PAGE_Y + 430f, led); check(led.actions.lastOrNull() == "hoparlor", "hoparlör düğmesi")
+        cd.tap(px + 320, Panel.PAGE_Y + 430f, led); check(led.actions.lastOrNull() == "sessiz", "sessiz düğmesi")
+        for (i in 0 until 18) { led.clock += 200; render { cd.draw(it, led) } }
+        led.actions.clear()
+        cd.tap(px + 520, Panel.PAGE_Y + 430f, led); check(led.actions.isEmpty(), "gizliyken ilk dokunuş sadece düğmeleri getirir")
+        cd.tap(px + 520, Panel.PAGE_Y + 430f, led); check(led.actions.lastOrNull() == "kapat", "geri gelince çalışır")
+        led.prefs["arama.yazi"] = "Toplantıdayım, sonra ararım"; render { cd.draw(it, led) }
+        led.ringing = null
+    }
     led.plugged = false; render { rd.draw(it, led) }; led.plugged = true; render { rd.draw(it, led) }
     // Bildirime yanıt akışı
     val note = NotificationsPage(); note.enter(led); note.tap(100f, 60f, led); note.tap(560f, 260f, led); render { note.draw(it, led) }

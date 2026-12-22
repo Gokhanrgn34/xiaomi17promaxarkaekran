@@ -47,6 +47,7 @@ data class Note(
     val key: String = "", val pkg: String = "", val canReply: Boolean = false,
 )
 data class Call(val key: String, val name: String, val app: String, val ringing: Boolean)
+data class CallAudio(val speaker: Boolean, val muted: Boolean)
 data class Weather(
     val city: String, val temp: Float, val feels: Float, val code: Int, val day: Boolean,
     val humidity: Int, val wind: Float, val daily: List<Triple<Int, Float, Float>>,
@@ -84,7 +85,8 @@ interface Env {
     fun reply(key: String, text: String): Boolean = false
     fun dismiss(key: String) {}
     fun call(): Call? = null
-    /** "yanitla", "reddet" veya "kapat". */
+    fun callAudio(): CallAudio = CallAudio(false, false)
+    /** "yanitla", "reddet", "kapat", "hoparlor" veya "sessiz". */
     fun callAction(action: String) {}
     fun navigation(): Note? = null
     /** Son hava durumu; eskiyse arka planda yeniler. */

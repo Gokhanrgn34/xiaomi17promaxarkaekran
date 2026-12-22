@@ -39,6 +39,7 @@ import android.view.KeyEvent
 import com.gokhan.arkaekran.core.AppInfo
 import com.gokhan.arkaekran.core.Battery
 import com.gokhan.arkaekran.core.Call
+import com.gokhan.arkaekran.core.CallAudio
 import com.gokhan.arkaekran.core.Col
 import com.gokhan.arkaekran.core.Env
 import com.gokhan.arkaekran.core.Media
@@ -129,6 +130,7 @@ class AndroidEnv(private val context: Context) : Env, SensorEventListener, Locat
     override fun reply(key: String, text: String) = NoteListener.reply(context, key, text)
     override fun dismiss(key: String) = NoteListener.dismiss(key)
     override fun call(): Call? = NoteListener.call()
+    override fun callAudio() = CallAudio(NoteListener.speakerOn(context), NoteListener.micMuted(context))
     override fun callAction(action: String) = NoteListener.callAction(context, action)
     override fun navigation(): Note? = NoteListener.navigation()
 

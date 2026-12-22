@@ -136,6 +136,14 @@ class NoteListener : NotificationListenerService() {
             val sbn = callNotification() ?: return
             val telecom = context.getSystemService(TelecomManager::class.java)
             when (action) {
+                "hoparlor" -> { setSpeaker(context, !speakerOn(context)); return }
+                "sessiz" -> {
+                    runCatching {
+                        val audio = context.getSystemService(AudioManager::class.java)
+                        audio.isMicrophoneMute = !audio.isMicrophoneMute
+                    }
+                    return
+                }
                 "yanitla" -> {
                     val intent = answerIntent(sbn)
                     if (intent == null || !send(context, intent)) runCatching { telecom.acceptRingingCall() }
@@ -146,6 +154,25 @@ class NoteListener : NotificationListenerService() {
                         ?: titled(sbn, "reddet", "decline", "kapat", "bitir", "hang", "end")
                     if (intent == null || !send(context, intent)) runCatching { telecom.endCall() }
                 }
+            }
+        }
+
+        @Suppress("DEPRECATION")
+        fun speakerOn(context: Context): Boolean = runCatching {
+            val audio = context.getSystemService(AudioManager::class.java)
+            audio.communicationDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER || audio.isSpeakerphoneOn
+        }.getOrDefault(false)
+
+        fun micMuted(context: Context): Boolean = runCatching { context.getSystemService(AudioManager::class.java).isMicrophoneMute }.getOrDefault(false)
+
+        @Suppress("DEPRECATION")
+        private fun setSpeaker(context: Context, on: Boolean) {
+            runCatching {
+                val audio = context.getSystemService(AudioManager::class.java)
+                if (on) {
+                    audio.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }?.let { audio.setCommunicationDevice(it) }
+                } else audio.clearCommunicationDevice()
+                audio.isSpeakerphoneOn = on
             }
         }
 

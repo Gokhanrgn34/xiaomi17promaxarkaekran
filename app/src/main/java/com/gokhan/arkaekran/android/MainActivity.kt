@@ -35,6 +35,7 @@ import android.widget.Toast
 import com.gokhan.arkaekran.R
 import com.gokhan.arkaekran.core.CONTROL_MODES
 import com.gokhan.arkaekran.core.Charge
+import com.gokhan.arkaekran.core.CallScreen
 import com.gokhan.arkaekran.core.Col
 import com.gokhan.arkaekran.core.Deck
 import com.gokhan.arkaekran.core.EmojiShow
@@ -337,6 +338,14 @@ class MainActivity : Activity() {
         column.field("Hazır cevaplar (| ile ayır, en fazla 5)", "hizli", "Tamam 👍|Geliyorum|Müsait değilim|Sonra ararım|Teşekkürler 🙏")
         column.title("Arama", 17f)
         column.toggle("Gelen aramayı arka ekranda göster (telefon ve WhatsApp vb.)", "arama.acik", "1")
+        column.title("Arama ekranı görünümü", 14f)
+        column.toggle("Telefon çalarken profil resmi görünsün (kapalıysa yalnızca isim)", "arama.foto.caldir", "0")
+        column.toggle("Konuşurken profil resmi görünsün", "arama.foto.konusma", "1")
+        column.picker("Konuşma sırasındaki görsel", "arama.gorsel", CallScreen.VISUALS.indices.toList(), { CallScreen.VISUALS[it] }, 1)
+        column.toggle("Konuşurken uyarı yazısını göster", "arama.yazi.goster", "1")
+        column.field("Uyarı yazısı (boş bırakırsan görünmez)", "arama.yazi", CallScreen.DEFAULT_TEXT)
+        column.title("Hazır yazılar: Şu an görüşme yapılıyor · Rahatsız etmeyin / Toplantıdayım, sonra ararım / Lütfen sessiz olun / Canlı yayındayım", 12f)
+        column.picker("Hoparlör / Sessiz / Bitir düğmeleri kaç saniye sonra gizlensin", "arama.dugme", listOf(2, 3, 5, 8, 0), { if (it == 0) "Hiç gizlenmesin" else "$it sn" }, 3)
         column.button("Arama yanıtlama izni") { ask(Manifest.permission.ANSWER_PHONE_CALLS) }
     }
 
