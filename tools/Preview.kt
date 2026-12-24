@@ -229,7 +229,7 @@ fun main(args: Array<String>) {
         }
         sg.dispose(); ImageIO.write(sheet, "png", File("/tmp/claude-0/retro.png"))
         val extra = BufferedImage(680 * 3, 596, BufferedImage.TYPE_INT_RGB); val eg = extra.createGraphics()
-        for ((n, pg) in listOf<Page>(Touchpad(), Teleprompter(), ParkPage()).withIndex()) {
+        for ((n, pg) in listOf<Page>(Teleprompter(), ParkPage()).withIndex()) {
             pg.vw = 976f; pg.vh = 596f; pg.inset = 296f
             if (pg is ParkPage) { pg.vw = 640f; pg.vh = 480f; pg.inset = 0f; led.prefs["park.lat"] = "41.0150"; led.prefs["park.lon"] = "28.9800"; led.prefs["park.zaman"] = (led.now() - 3_600_000).toString() }
             for (k in 0 until 4) { led.clock += 100; render { pg.draw(it, led) } }
@@ -237,11 +237,6 @@ fun main(args: Array<String>) {
             eg.drawImage(render { pg.draw(it, led) }.getSubimage(296, 0, 680, 596), n * 680, 0, null)
         }
         eg.dispose(); ImageIO.write(extra, "png", File("/tmp/claude-0/ekstra.png"))
-        // dokunmatik: tıklama ve kaydırma komutları
-        val tp = Touchpad(); tp.vw = 976f; tp.vh = 596f; tp.inset = 296f
-        led.actions.clear(); tp.tap(600f, 300f, led); check(led.actions.last().startsWith("dokun:tap:"), "dokunmatik tıklama")
-        tp.drag(0f, -200f, led); led.clock += 200; render { tp.draw(it, led) }; check(led.actions.last().startsWith("dokun:swipe:"), "dokunmatik kaydırma")
-        tp.tap(976f - 80f, 60f, led); check(led.actions.last() == "dokun:tus:KEYCODE_BACK", "dokunmatik geri")
         led.prefs.remove("park.lat"); led.prefs.remove("park.lon")
     }
     led.plugged = false; render { rd.draw(it, led) }; led.plugged = true; render { rd.draw(it, led) }

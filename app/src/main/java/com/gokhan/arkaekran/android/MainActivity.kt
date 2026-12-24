@@ -240,9 +240,6 @@ class MainActivity : Activity() {
         column.button("Konum izni") { ask(Manifest.permission.ACCESS_FINE_LOCATION) }
         column.button("Kayıtlı araç konumunu sil") { env.put("park.lat", ""); env.put("park.lon", "") }
         column.button("Araç konumunu arka ekranda göster") { run("sayfa:park") }
-        column.title("Dokunmatik yüzey", 17f)
-        column.title("Arka ekran, ön ekran için dokunmatik yüzey olur (Shizuku gerekir): dokun = dokun, sürükle = kaydır, geri/ana/son uygulamalar/ses düğmeleri.", 13f)
-        column.button("Dokunmatik yüzeyi arka ekranda göster") { run("sayfa:dokunmatik") }
     }
 
     private fun ledSection() {

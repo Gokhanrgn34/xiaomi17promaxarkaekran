@@ -29,7 +29,7 @@ fun allPages(): List<Page> = listOf(
         "Mercimek çorbası", "Kuru fasulye pilav", "Mantı", "Lahmacun", "İskender", "Menemen", "Karnıyarık", "Pide",
         "Izgara köfte", "Makarna", "Balık ekmek", "Zeytinyağlı sarma")),
     Eyes(), Pet(),
-    Touchpad(), Teleprompter(), FlipClock(), ParkPage(),
+    Teleprompter(), FlipClock(), ParkPage(),
     Marquee(), Matrix(), Starfield(), Fireworks(), Aquarium(), Waves(), Breathing(),
 )
 
