@@ -341,7 +341,19 @@ class MainActivity : Activity() {
         column.title("Arama ekranı görünümü", 14f)
         column.toggle("Telefon çalarken profil resmi görünsün (kapalıysa yalnızca isim)", "arama.foto.caldir", "0")
         column.toggle("Konuşurken profil resmi görünsün", "arama.foto.konusma", "1")
-        column.picker("Konuşma sırasındaki görsel", "arama.gorsel", CallScreen.VISUALS.indices.toList(), { CallScreen.VISUALS[it] }, 1)
+        column.toggle("Telefon çalarken isim görünsün", "arama.isim.caldir", "1")
+        column.toggle("Konuşurken isim görünsün", "arama.isim.konusma", "1")
+        column.button("Konuşma görselleri (işaretlediklerin sırayla gösterilir)") {
+            val chosen = CallScreen.chosen(env).toMutableSet()
+            val marks = BooleanArray(CallScreen.VISUALS.size) { it in chosen }
+            AlertDialog.Builder(this).setTitle("Görselleri seç")
+                .setMultiChoiceItems(CallScreen.VISUALS.toTypedArray(), marks) { _, i, on -> if (on) chosen.add(i) else chosen.remove(i) }
+                .setPositiveButton("Tamam") { _, _ -> env.put("arama.gorseller", chosen.sorted().joinToString(",").ifEmpty { "1" }) }
+                .show()
+        }
+        column.picker("Görsel değişme süresi", "arama.donus", listOf(5, 10, 20, 30, 60), { "$it sn" }, 10)
+        column.picker("Görsel rengi", "arama.renk", CallScreen.COLORS.indices.toList(), { CallScreen.COLORS[it] }, 0)
+        column.field("Afiş başlığı (boşsa görsele göre hazır başlık)", "arama.baslik", "")
         column.toggle("Konuşurken uyarı yazısını göster", "arama.yazi.goster", "1")
         column.field("Uyarı yazısı (boş bırakırsan görünmez)", "arama.yazi", CallScreen.DEFAULT_TEXT)
         column.title("Hazır yazılar: Şu an görüşme yapılıyor · Rahatsız etmeyin / Toplantıdayım, sonra ararım / Lütfen sessiz olun / Canlı yayındayım", 12f)

@@ -193,12 +193,14 @@ fun main(args: Array<String>) {
     run {
         val cd = Deck(allPages()); cd.start(led)
         led.ringing = Call("k", "Gökhan Ergün", "WhatsApp", false)
-        for (v in 0..5) { led.prefs["arama.gorsel"] = v.toString(); for (i in 0 until 5) { led.clock += 200; render { cd.draw(it, led) } } }
-        val sheet = BufferedImage(976 * 2, 596 * 3, BufferedImage.TYPE_INT_RGB)
+        led.prefs["arama.donus"] = "5"
+        for (v in 0..11) { led.prefs["arama.gorseller"] = v.toString(); for (r in 0..9) { led.prefs["arama.renk"] = r.toString(); for (i in 0 until 3) { led.clock += 200; render { cd.draw(it, led) } } } }
+        led.prefs["arama.isim.konusma"] = "0"; render { cd.draw(it, led) }; led.prefs["arama.isim.konusma"] = "1"; led.prefs["arama.renk"] = "0"
+        val sheet = BufferedImage(976 * 3, 596 * 4, BufferedImage.TYPE_INT_RGB)
         val sg = sheet.createGraphics()
-        for (v in 0..5) { led.prefs["arama.gorsel"] = v.toString(); led.clock += 200; cd.tap(Panel.pageX(led) + 320, Panel.PAGE_Y + 200f, led); for (k in 0 until 6) { led.clock += 50; render { cd.draw(it, led) } }; led.ringing = Call("k", "Gökhan Ergün", "WhatsApp", false); val img = render { cd.draw(it, led) }; sg.drawImage(img, (v % 2) * 976, (v / 2) * 596, null) }
+        for (v in 0..11) { led.prefs["arama.gorseller"] = v.toString(); led.prefs["arama.renk"] = (if (v == 6) 1 else if (v % 2 == 0) 0 else 3 + v % 4).toString(); led.clock += 200; cd.tap(Panel.pageX(led) + 320, Panel.PAGE_Y + 200f, led); for (k in 0 until 6) { led.clock += 50; render { cd.draw(it, led) } }; led.ringing = Call("k", "Gökhan Ergün", "WhatsApp", false); val img = render { cd.draw(it, led) }; sg.drawImage(img, (v % 3) * 976, (v / 3) * 596, null) }
         sg.dispose(); ImageIO.write(sheet, "png", File("/tmp/claude-0/arama.png"))
-        led.prefs["arama.gorsel"] = "1"
+        led.prefs["arama.gorseller"] = "1"; led.prefs["arama.renk"] = "0"
         led.actions.clear()
         val px = Panel.pageX(led)
         cd.tap(px + 320, Panel.PAGE_Y + 200f, led) // gizli düğmeleri getirir

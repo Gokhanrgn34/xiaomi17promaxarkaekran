@@ -147,7 +147,18 @@ class CallScreen : Page("arama", "Arama", "Telefon") {
     private var shownAt = 0L
 
     companion object {
-        val VISUALS = listOf("Sade", "Nabız halkaları", "Ses dalgası", "Neon tabela", "Kayıt ışığı", "Aurora")
+        val VISUALS = listOf(
+            "Sade", "Nabız halkaları", "Ses dalgası", "Neon tabela", "Kayıt ışığı", "Aurora",
+            "Afiş: Görüşmedeyim!", "Afiş: Sessiz olun", "Afiş: Süre halkası", "Afiş: Canlı görüşme", "Afiş: Radar", "Afiş: Büyük yazı",
+        )
+        const val POSTERS = 6
+        val COLORS = listOf("Tema rengi", "Kırmızı", "Turuncu", "Mavi", "Yeşil", "Mor", "Pembe", "Camgöbeği", "Sarı", "Beyaz")
+        private val COLOR_VALUES = intArrayOf(0, Col.RED, Col.ORANGE, Col.BLUE, Col.GREEN, Col.PURPLE, Col.PINK, Col.CYAN, Col.YELLOW, Col.WHITE)
+        /** Seçili görseller; ayar yoksa Nabız + Görüşmedeyim afişi. */
+        fun chosen(env: Env): List<Int> {
+            val raw = env.get("arama.gorseller", "1,6")
+            return raw.split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it in VISUALS.indices }.ifEmpty { listOf(1) }
+        }
         const val DEFAULT_TEXT = "Şu an görüşme yapılıyor · Rahatsız etmeyin"
         fun clock(ms: Long): String {
             val s = (ms / 1000).toInt().coerceAtLeast(0)
@@ -174,11 +185,20 @@ class CallScreen : Page("arama", "Arama", "Telefon") {
         track(call, env)
         val t = env.uptime() / 1000f
         val talking = !call.ringing
-        val visual = if (talking) env.getInt("arama.gorsel", 1).coerceIn(0, VISUALS.size - 1) else 1
+        val list = chosen(env)
+        val every = env.getInt("arama.donus", 10).coerceAtLeast(3) * 1000L
+        val visual = if (talking) list[((env.uptime() / every) % list.size).toInt()] else 1
+        val showName = env.getInt(if (talking) "arama.isim.konusma" else "arama.isim.caldir", 1) == 1
         val showPhoto = env.getInt(if (talking) "arama.foto.konusma" else "arama.foto.caldir", if (talking) 1 else 0) == 1
         val cx = W / 2
         val cy = if (talking) 124f else 110f
-        val accent = if (talking) env.accent else Col.GREEN
+        val color = COLOR_VALUES[env.getInt("arama.renk", 0).coerceIn(0, COLOR_VALUES.size - 1)]
+        val accent = if (color != 0) color else if (talking) env.accent else Col.GREEN
+        if (talking && visual >= 6) {
+            poster(p, env, call, visual, t, accent, showName)
+            controls(p, env)
+            return
+        }
         background(p, env, visual, t, cx, cy, accent, talking)
 
         // Profil resmi (veya baş harf)
@@ -186,29 +206,31 @@ class CallScreen : Page("arama", "Arama", "Telefon") {
         p.circle(cx, cy, r + 6, Col.alpha(accent, 0.55f), stroke = 4f)
         if (!(showPhoto && p.icon("call", cx - r, cy - r, r * 2))) {
             p.circle(cx, cy, r, 0xFF26262A.toInt())
-            p.text(call.name.firstOrNull { it.isLetterOrDigit() }?.toString()?.uppercase(TR) ?: "?", cx, cy + 2, 76f, accent, bold = true)
+            if (showName) p.text(call.name.firstOrNull { it.isLetterOrDigit() }?.toString()?.uppercase(TR) ?: "?", cx, cy + 2, 76f, accent, bold = true)
         }
-        p.text(fit(p, call.name, 50f, W - 40, true), cx, 232f, 50f, Col.WHITE, bold = true)
+        if (showName) p.text(fit(p, call.name, 50f, W - 40, true), cx, 232f, 50f, Col.WHITE, bold = true)
         val status = if (talking) "Görüşme · ${clock(env.uptime() - startedAt)} · ${call.app}" else "Arıyor · ${call.app}"
         p.text(status, cx, 276f, 28f, Col.GRAY)
 
         if (talking) {
             if (env.getInt("arama.yazi.goster", 1) == 1) banner(p, env, visual, t, accent)
-            val a = if (buttonsVisible(env)) 1f else 0f
-            // Düğmeler 3 sn sonra kaybolur; dokununca geri gelir
-            val fade = fadeValue(env, a)
-            if (fade > 0.01f) {
-                p.fade(fade)
-                val audio = env.callAudio()
-                round(p, speaker, "speaker", "Hoparlör", if (audio.speaker) Col.BLUE else 0xFF2C2C2E.toInt())
-                round(p, mute, "mic", "Sessiz", if (audio.muted) Col.ORANGE else 0xFF2C2C2E.toInt(), audio.muted)
-                round(p, hangup, "x", "Bitir", Col.RED)
-                p.restore()
-            }
+            controls(p, env)
         } else {
             decline.draw(p, "Reddet", Col.RED, Col.WHITE, 38f)
             answer.draw(p, "Yanıtla 🔊", Col.GREEN, Col.BG, 38f)
         }
+    }
+
+    private fun controls(p: Painter, env: Env) {
+        val fade = fadeValue(env, if (buttonsVisible(env)) 1f else 0f)
+        if (fade <= 0.01f) return
+        p.fade(fade)
+        p.rect(0f, 372f, W, H - 372f, Col.alpha(Col.BG, 0.78f))
+        val audio = env.callAudio()
+        round(p, speaker, "speaker", "Hoparlör", if (audio.speaker) Col.BLUE else 0xFF2C2C2E.toInt())
+        round(p, mute, "mic", "Sessiz", if (audio.muted) Col.ORANGE else 0xFF2C2C2E.toInt(), audio.muted)
+        round(p, hangup, "x", "Bitir", Col.RED)
+        p.restore()
     }
 
     private var fadeNow = 1f
@@ -305,6 +327,132 @@ class CallScreen : Page("arama", "Arama", "Telefon") {
                     val y = 170f + 90f * kotlin.math.cos(t * 0.33f + i * 1.7f)
                     for (k in 4 downTo 1) p.circle(x, y, 60f + k * 38f, Col.alpha(c, 0.045f))
                 }
+            }
+        }
+    }
+
+    private fun glow(p: Painter, text: String, x: Float, y: Float, size: Float, color: Int, glowColor: Int, pulse: Float = 1f) {
+        for (i in 3 downTo 1) {
+            val d = i * 1.6f
+            val a = 0.10f * pulse
+            p.text(text, x - d, y, size, Col.alpha(glowColor, a), bold = true); p.text(text, x + d, y, size, Col.alpha(glowColor, a), bold = true)
+            p.text(text, x, y - d, size, Col.alpha(glowColor, a), bold = true); p.text(text, x, y + d, size, Col.alpha(glowColor, a), bold = true)
+        }
+        p.text(text, x, y, size, color, bold = true)
+    }
+
+    private fun brackets(p: Painter, c: Int) {
+        val m = 14f; val l = 42f
+        for ((x, y, sx, sy) in listOf(listOf(m, m, 1f, 1f), listOf(W - m, m, -1f, 1f), listOf(m, H - m, 1f, -1f), listOf(W - m, H - m, -1f, -1f))) {
+            p.line(x, y, x + sx * l, y, c, 3f); p.line(x, y, x, y + sy * l, c, 3f)
+        }
+    }
+
+    private fun prohibit(p: Painter, cx: Float, cy: Float, r: Float, c: Int, pulse: Float) {
+        for (i in 3 downTo 1) p.circle(cx, cy, r + i * 4, Col.alpha(c, 0.06f * pulse), stroke = 4f)
+        p.circle(cx, cy, r, c, stroke = 7f)
+        // ahize
+        val hy = cy - r * 0.25f
+        p.arc(cx, hy, r * 0.5f, 25f, 130f, Col.alpha(c, 0.9f), 11f)
+        for (deg in intArrayOf(25, 155)) {
+            val a = Math.toRadians(deg.toDouble())
+            p.circle(cx + r * 0.5f * kotlin.math.cos(a).toFloat(), hy + r * 0.5f * kotlin.math.sin(a).toFloat(), 8f, Col.alpha(c, 0.9f))
+        }
+        val d = r * 0.707f
+        p.line(cx - d, cy - d, cx + d, cy + d, c, 7f)
+    }
+
+    private fun waves(p: Painter, cx: Float, cy: Float, t: Float, c: Int, from: Float, count: Int, maxH: Float) {
+        for (side in intArrayOf(-1, 1)) for (i in 0 until count) {
+            val fall = 1f - i / count.toFloat() * 0.85f
+            val h = (6f + maxH * fall * (0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(t * 4f + i * 0.8f + (if (side > 0) 1.3f else 0f))))) 
+            val x = cx + side * (from + i * 13f)
+            p.line(x, cy - h / 2, x, cy + h / 2, Col.alpha(c, 0.35f + 0.6f * fall), 3f)
+        }
+    }
+
+    private fun nameLine(p: Painter, env: Env, call: Call, y: Float, showName: Boolean) {
+        val time = clock(env.uptime() - startedAt)
+        val s = if (showName) "${call.name} · $time" else time
+        p.text(fit(p, s, 22f, W - 60), W / 2, y, 22f, Col.GRAY)
+    }
+
+    private fun poster(p: Painter, env: Env, call: Call, visual: Int, t: Float, c: Int, showName: Boolean) {
+        val pulse = 0.6f + 0.4f * kotlin.math.sin(t * 3f)
+        val custom = env.get("arama.yazi", DEFAULT_TEXT).trim().let { if (it == DEFAULT_TEXT) "" else it }
+        val title = env.get("arama.baslik", "").trim()
+        fun up(x: String) = x.uppercase(TR)
+        val cx = W / 2
+        when (visual) {
+            6 -> { // Görüşmedeyim!
+                brackets(p, Col.alpha(Col.WHITE, 0.3f))
+                p.rect(cx - 190, 22f, 380f, 40f, Col.alpha(c, 0.10f), radius = 14f)
+                p.rect(cx - 190, 22f, 380f, 40f, Col.alpha(c, 0.55f + 0.3f * pulse), radius = 14f, stroke = 2.5f)
+                p.arc(cx - 150, 42f, 10f, 200f, 70f, c, 4f); p.circle(cx - 158, 46f, 3.5f, c); p.circle(cx - 146, 52f, 3.5f, c)
+                p.text("ARAMA YAPILIYOR", cx + 14, 43f, 22f, Col.WHITE, bold = true)
+                p.rect(cx - 90, 64f, 180f, 24f, Col.alpha(c, 0.18f), radius = 12f, stroke = 0f)
+                p.text("GÖRÜŞMEDE", cx, 77f, 14f, Col.WHITE, bold = true)
+                glow(p, fit(p, up(title.ifEmpty { "Görüşmedeyim!" }), 62f, W - 40, true), cx, 142f, 62f, Col.WHITE, c, pulse)
+                val sub = up(custom.ifEmpty { "Rahatsız etmeyin" })
+                glow(p, fit(p, sub, 34f, W - 40, true), cx, 196f, 34f, c, c, pulse)
+                waves(p, cx, 285f, t, c, 74f, 14, 70f)
+                prohibit(p, cx, 285f, 50f, c, pulse)
+                p.circle(cx - 150, 366f, 7f, Col.alpha(c, 0.5f + 0.5f * pulse))
+                p.text("LÜTFEN SESSİZ OLUN", cx + 10, 366f, 25f, Col.WHITE, bold = true)
+                p.text("•••  MEŞGUL  •••", cx, 398f, 17f, c, bold = true)
+                nameLine(p, env, call, 442f, showName)
+            }
+            7 -> { // Sessiz olun
+                for (i in 0 until 3) { val k = (t * 0.4f + i / 3f) % 1f; p.circle(cx, 170f, 60f + k * 150f, Col.alpha(c, (1 - k) * 0.4f), stroke = 3f) }
+                p.circle(cx, 170f, 62f, Col.alpha(c, 0.12f)); p.circle(cx, 170f, 62f, c, stroke = 6f)
+                p.rect(cx - 12, 134f, 24f, 46f, c, radius = 12f); p.arc(cx, 166f, 26f, 20f, 140f, c, 5f)
+                p.line(cx, 192f, cx, 206f, c, 5f); p.line(cx - 14, 206f, cx + 14, 206f, c, 5f)
+                p.line(cx - 44, 126f, cx + 44, 214f, Col.WHITE, 7f)
+                glow(p, fit(p, up(title.ifEmpty { "Sessiz olun" }), 64f, W - 40, true), cx, 296f, 64f, Col.WHITE, c, pulse)
+                glow(p, fit(p, up(custom.ifEmpty { "Görüşme yapılıyor" }), 28f, W - 40, true), cx, 350f, 28f, c, c, pulse)
+                nameLine(p, env, call, 442f, showName)
+            }
+            8 -> { // Süre halkası
+                val sec = ((env.uptime() - startedAt) / 1000f)
+                p.circle(cx, 205f, 130f, Col.alpha(c, 0.14f), stroke = 14f)
+                p.arc(cx, 205f, 130f, -90f, 360f * ((sec % 60f) / 60f), c, 14f)
+                val a = Math.toRadians((-90f + 360f * ((sec % 60f) / 60f)).toDouble())
+                p.circle(cx + 130f * kotlin.math.cos(a).toFloat(), 205f + 130f * kotlin.math.sin(a).toFloat(), 11f, Col.WHITE)
+                glow(p, clock(env.uptime() - startedAt), cx, 195f, 80f, Col.WHITE, c, pulse)
+                p.text(fit(p, up(title.ifEmpty { "Görüşmedeyim" }), 26f, 240f, true), cx, 252f, 26f, c, bold = true)
+                glow(p, fit(p, up(custom.ifEmpty { "Rahatsız etmeyin" }), 24f, W - 40, true), cx, 370f, 24f, Col.WHITE, c, pulse)
+                if (showName) p.text(fit(p, call.name, 22f, W - 60), cx, 432f, 22f, Col.GRAY)
+            }
+            9 -> { // Canlı görüşme tabelası
+                brackets(p, Col.alpha(Col.WHITE, 0.3f))
+                for (i in 3 downTo 0) p.rect(cx - 200 - i * 4, 96f - i * 4, 400f + i * 8, 130f + i * 8, Col.alpha(c, 0.05f + 0.04f * pulse), radius = 30f)
+                p.rect(cx - 200, 96f, 400f, 130f, Col.alpha(c, 0.16f), radius = 26f)
+                p.rect(cx - 200, 96f, 400f, 130f, Col.alpha(c, 0.9f), radius = 26f, stroke = 5f)
+                p.circle(cx - 150, 161f, 14f, Col.alpha(Col.WHITE, if ((t * 1.5f).toInt() % 2 == 0) 1f else 0.25f))
+                p.text(fit(p, up(title.ifEmpty { "Görüşmede" }), 44f, 290f, true), cx + 24, 161f, 44f, Col.WHITE, bold = true)
+                glow(p, fit(p, up(custom.ifEmpty { "Lütfen bekleyin" }), 32f, W - 40, true), cx, 290f, 32f, c, c, pulse)
+                waves(p, cx, 365f, t, c, 8f, 22, 40f)
+                nameLine(p, env, call, 442f, showName)
+            }
+            10 -> { // Radar
+                val cy = 246f
+                for (r in intArrayOf(40, 80, 120, 160)) p.circle(cx, cy, r.toFloat() * 0.92f, Col.alpha(c, 0.22f), stroke = 2f)
+                p.line(cx - 170, cy, cx + 170, cy, Col.alpha(c, 0.15f), 1.5f); p.line(cx, cy - 170, cx, cy + 170, Col.alpha(c, 0.15f), 1.5f)
+                val ang = (t * 120f) % 360f
+                for (i in 0 until 14) p.arc(cx, cy, 80f, ang - i * 3f - 12f, 3.2f, Col.alpha(c, 0.55f * (1 - i / 14f)), 160f)
+                val ra = Math.toRadians(ang.toDouble())
+                p.line(cx, cy, cx + 160f * kotlin.math.cos(ra).toFloat(), cy + 160f * kotlin.math.sin(ra).toFloat(), c, 3f)
+                p.circle(cx, cy, 9f, Col.WHITE)
+                glow(p, fit(p, up(title.ifEmpty { "Görüşmedeyim" }), 34f, W - 40, true), cx, 34f, 34f, Col.WHITE, c, pulse)
+                if (showName) p.text(fit(p, call.name, 18f, 300f), cx, 62f, 18f, Col.GRAY)
+            }
+            else -> { // Büyük yazı
+                val text = up(custom.ifEmpty { "Görüşmedeyim, rahatsız etmeyin" })
+                val lines = wrap(p, text, 58f, W - 60, 4)
+                val top = 215f - lines.size * 34f
+                for ((i, l) in lines.withIndex()) glow(p, l, cx, top + i * 68f + 34f, 58f, if (i % 2 == 0) Col.WHITE else c, c, pulse)
+                p.rect(cx - 110, top + lines.size * 68f + 6f, 220f, 6f, Col.alpha(c, 0.4f + 0.6f * pulse), radius = 3f)
+                nameLine(p, env, call, 442f, showName)
             }
         }
     }
