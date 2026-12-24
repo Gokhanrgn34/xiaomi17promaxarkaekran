@@ -42,6 +42,7 @@ import com.gokhan.arkaekran.core.Call
 import com.gokhan.arkaekran.core.CallAudio
 import com.gokhan.arkaekran.core.Col
 import com.gokhan.arkaekran.core.Env
+import com.gokhan.arkaekran.core.Loc
 import com.gokhan.arkaekran.core.Media
 import com.gokhan.arkaekran.core.Need
 import com.gokhan.arkaekran.core.Note
@@ -289,10 +290,12 @@ class AndroidEnv(private val context: Context) : Env, SensorEventListener, Locat
     override fun heading() = headingValue
     override fun steps() = stepsValue
     override fun speedKmh() = speedValue
+    override fun location() = locValue
     override fun lux() = luxValue
 
     private fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
+    @Volatile private var locValue: Loc? = null
     private val requests = HashMap<Any, Set<Need>>()
 
     /** Yalnızca ekrandaki sayfaların istediği sensörleri dinler. [owner] çizen görünümdür. */
@@ -316,8 +319,13 @@ class AndroidEnv(private val context: Context) : Env, SensorEventListener, Locat
         if (Need.COMPASS in needs) listen(Sensor.TYPE_ROTATION_VECTOR)
         if (Need.STEPS in needs) listen(Sensor.TYPE_STEP_COUNTER)
         if (Need.LIGHT in needs) listen(Sensor.TYPE_LIGHT)
-        if (Need.SPEED in needs && granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
-            runCatching { locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, this) }
+        if ((Need.SPEED in needs || Need.LOCATION in needs) && granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            runCatching { locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this) }
+        }
+        if (Need.LOCATION in needs && granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            runCatching { locations.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 0f, this) }
+            runCatching { locations.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: locations.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }
+                .getOrNull()?.let { if (locValue == null) locValue = Loc(it.latitude, it.longitude, it.accuracy) }
         }
         if (Need.AUDIO in needs && granted(Manifest.permission.RECORD_AUDIO)) {
             visualizer = runCatching {
@@ -354,7 +362,8 @@ class AndroidEnv(private val context: Context) : Env, SensorEventListener, Locat
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     override fun onLocationChanged(location: Location) {
-        speedValue = if (location.hasSpeed()) location.speed * 3.6f else 0f
+        locValue = Loc(location.latitude, location.longitude, location.accuracy)
+        if (location.provider == LocationManager.GPS_PROVIDER) speedValue = if (location.hasSpeed()) location.speed * 3.6f else 0f
     }
     override fun onProviderEnabled(provider: String) {}
     override fun onProviderDisabled(provider: String) {}

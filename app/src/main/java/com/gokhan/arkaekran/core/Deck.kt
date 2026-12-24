@@ -29,6 +29,7 @@ fun allPages(): List<Page> = listOf(
         "Mercimek çorbası", "Kuru fasulye pilav", "Mantı", "Lahmacun", "İskender", "Menemen", "Karnıyarık", "Pide",
         "Izgara köfte", "Makarna", "Balık ekmek", "Zeytinyağlı sarma")),
     Eyes(), Pet(),
+    Touchpad(), Teleprompter(), FlipClock(), ParkPage(),
     Marquee(), Matrix(), Starfield(), Fireworks(), Aquarium(), Waves(), Breathing(),
 )
 
@@ -386,6 +387,16 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
         env.getInt("ice.kilit", 0) == 1 && env.isLocked() && current.id != "acil" && !menu
 
     fun draw(p: Painter, env: Env) {
+        // OLED yanma önleyici: bütün görüntü dakikada bir birkaç piksel kayar.
+        if (env.getInt("oled.kaydir", 0) == 1) {
+            val m = env.now() / 60000
+            p.save(); p.translate(((m * 7) % 9 - 4).toFloat(), ((m * 5) % 7 - 3).toFloat())
+            drawNow(p, env)
+            p.restore()
+        } else drawNow(p, env)
+    }
+
+    private fun drawNow(p: Painter, env: Env) {
         watch(env)
         pages.forEach { if (it !== current || menu) it.background(env) }
         autoAdvance(env)

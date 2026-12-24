@@ -220,6 +220,29 @@ class MainActivity : Activity() {
         column.multi("Geçiş türü", "gecis.tur", TRANSITIONS.drop(1), 0)
         column.slider("Geçiş süresi", "gecis.ms", 550, 200, 1500, "ms")
         column.toggle("Titreşim", "titresim", "1")
+        column.title("OLED yanma önleyici", 17f)
+        column.toggle("Görüntü dakikada bir birkaç piksel kaysın (ekranda iz kalmasını önler)", "oled.kaydir", "0")
+        column.title("Retro masa saati", 17f)
+        column.multi("Görünüm (${com.gokhan.arkaekran.core.FlipClock.NAMES.size} seçenek)", "retro.tema", com.gokhan.arkaekran.core.FlipClock.NAMES, 0) { i ->
+            com.gokhan.arkaekran.core.FlipClock() to mapOf("retro.tema" to i.toString(), "retro.tema.mod" to "0")
+        }
+        column.toggle("24 saat biçimi", "retro.24", "1")
+        column.toggle("Tarih satırında saniye ve ilerleme çubuğu", "retro.sn", "1")
+        column.button("Retro saati arka ekranda göster") { run("sayfa:retrosaat") }
+        column.title("Teleprompter", 17f)
+        column.field("Metin", "tele.metin", "Teleprompter metnini uygulamadan Ayarlar bölümüne yazabilirsin. Ekrana dokunursan kayma durur ya da devam eder.", multiline = true)
+        column.slider("Kayma hızı", "tele.hiz", 5, 1, 20, "")
+        column.slider("Yazı boyutu", "tele.boyut", 64, 30, 140, "")
+        column.toggle("Ayna görüntüsü (cam yansıtmalı teleprompter için)", "tele.ayna", "0")
+        column.button("Teleprompter'ı arka ekranda göster") { run("sayfa:teleprompter") }
+        column.title("Araç konumu", 17f)
+        column.title("Arka ekranda “Araç Konumu” sayfasında tek dokunuşla konumu kaydedersin; geri dönerken ok ve metre cinsinden mesafe gösterir. Konum izni gerekir.", 13f)
+        column.button("Konum izni") { ask(Manifest.permission.ACCESS_FINE_LOCATION) }
+        column.button("Kayıtlı araç konumunu sil") { env.put("park.lat", ""); env.put("park.lon", "") }
+        column.button("Araç konumunu arka ekranda göster") { run("sayfa:park") }
+        column.title("Dokunmatik yüzey", 17f)
+        column.title("Arka ekran, ön ekran için dokunmatik yüzey olur (Shizuku gerekir): dokun = dokun, sürükle = kaydır, geri/ana/son uygulamalar/ses düğmeleri.", 13f)
+        column.button("Dokunmatik yüzeyi arka ekranda göster") { run("sayfa:dokunmatik") }
     }
 
     private fun ledSection() {
@@ -320,7 +343,7 @@ class MainActivity : Activity() {
     private fun chargeSection() {
         column.preview("sarj")
         column.toggle("Şarja takılınca / çıkarılınca arka ekranda göster", "sarj.acik", "1")
-        column.multi("Animasyon (${Charge.STYLES.size} seçenek)", "sarj.stil", Charge.STYLES, 0)
+        column.multi("Animasyon (${Charge.STYLES.size} seçenek)", "sarj.stil", Charge.STYLES, 0) { i -> com.gokhan.arkaekran.core.ChargePage() to mapOf("sarj.stil" to i.toString(), "sarj.stil.mod" to "0") }
         column.picker("Takılınca ne kadar görünsün", "sarj.sure", listOf(5, 12, 30, 60, 0), { time(it, "Şarj boyunca") }, 12)
         column.slider("Sırayla/rastgele değişme süresi", "sarj.stil.sure", 6, 3, 60, "sn")
         column.button("Arka ekranda göster") { run("sayfa:sarj") }
@@ -346,10 +369,9 @@ class MainActivity : Activity() {
         column.button("Konuşma görselleri (işaretlediklerin sırayla gösterilir)") {
             val chosen = CallScreen.chosen(env).toMutableSet()
             val marks = BooleanArray(CallScreen.VISUALS.size) { it in chosen }
-            AlertDialog.Builder(this).setTitle("Görselleri seç")
-                .setMultiChoiceItems(CallScreen.VISUALS.toTypedArray(), marks) { _, i, on -> if (on) chosen.add(i) else chosen.remove(i) }
-                .setPositiveButton("Tamam") { _, _ -> env.put("arama.gorseller", chosen.sorted().joinToString(",").ifEmpty { "1" }) }
-                .show()
+            previewDialog("Görselleri seç", CallScreen.VISUALS, true, marks,
+                { i -> CallScreen() to mapOf("arama.gorseller" to i.toString(), "arama.donus" to "3600") },
+                {}) { env.put("arama.gorseller", marks.indices.filter { marks[it] }.joinToString(",").ifEmpty { "1" }) }
         }
         column.picker("Görsel değişme süresi", "arama.donus", listOf(5, 10, 20, 30, 60), { "$it sn" }, 10)
         column.picker("Görsel rengi", "arama.renk", CallScreen.COLORS.indices.toList(), { CallScreen.COLORS[it] }, 0)
@@ -390,12 +412,18 @@ class MainActivity : Activity() {
         column.button("Galeri izni") { ask(Manifest.permission.READ_MEDIA_IMAGES) }
         column.title("Müzik ışık gösterisi", 17f)
         column.button("Ses analizi izni (mikrofon izni olarak sorulur; kayıt yapılmaz)") { ask(Manifest.permission.RECORD_AUDIO) }
-        column.multi("Gösteri türü", "muzik.stil", MusicShow.STYLES, 0)
+        column.multi("Gösteri türü", "muzik.stil", MusicShow.STYLES, 0) { i -> MusicShow() to mapOf("muzik.stil" to i.toString(), "muzik.stil.mod" to "0") }
         column.toggle("Parça adını göster", "muzik.bilgi", "1")
         column.toggle("Müzik çalınca ışık gösterisi kendiliğinden açılsın (bitince eski sayfaya dön)", "muzik.oto", "1")
         column.title("Hava durumu", 17f)
         column.field("Şehir", "hava.sehir", "İstanbul")
-        column.choice("Hava animasyon teması", "hava.tema", 0, com.gokhan.arkaekran.core.WeatherPage.THEMES)
+        lateinit var themeButton: Button
+        fun themeText() { themeButton.text = "Hava animasyon teması:  ${com.gokhan.arkaekran.core.WeatherPage.THEMES[env.getInt("hava.tema", 0).mod(com.gokhan.arkaekran.core.WeatherPage.THEMES.size)]}" }
+        themeButton = column.button("") {
+            previewDialog("Hava animasyon teması", com.gokhan.arkaekran.core.WeatherPage.THEMES, false, BooleanArray(com.gokhan.arkaekran.core.WeatherPage.THEMES.size),
+                { i -> com.gokhan.arkaekran.core.WeatherPage() to mapOf("hava.tema" to i.toString(), "hava.onizle" to "4") }, { i -> env.putInt("hava.tema", i); themeText() }, {})
+        }
+        themeText()
         column.picker("Hava animasyonunu elle dene (normalde gerçek hava)", "hava.onizle", listOf(-1, 0, 1, 2, 3, 4, 5, 6), { if (it < 0) "Gerçek havaya göre" else com.gokhan.arkaekran.core.WeatherPage.NAMES[it] }, -1)
         column.button("Hava durumunu yenile ve göster") {
             env.reloadWeather()
@@ -658,7 +686,81 @@ class MainActivity : Activity() {
     }
 
     /** Tek seçim, ya da işaretlenenleri sırayla / rastgele oynatma. */
-    private fun LinearLayout.multi(label: String, key: String, options: List<String>, def: Int) {
+    private val thumbCache = android.util.LruCache<String, android.graphics.Bitmap>(80)
+
+    /** Seçeneğin küçük canlı önizlemesi; gerçek ayarlara dokunmaz. */
+    private fun thumbnail(id: String, factory: () -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>): android.graphics.Bitmap {
+        thumbCache.get(id)?.let { return it }
+        val bitmap = android.graphics.Bitmap.createBitmap(320, 240, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        runCatching {
+            val (page, over) = factory()
+            val demo = com.gokhan.arkaekran.core.DemoEnv(env, over)
+            page.vw = com.gokhan.arkaekran.core.Page.W
+            page.vh = com.gokhan.arkaekran.core.Page.H
+            page.inset = 0f
+            val painter = CanvasPainter(this)
+            painter.canvas = canvas
+            repeat(5) {
+                canvas.drawColor(android.graphics.Color.BLACK)
+                canvas.save()
+                canvas.scale(0.5f, 0.5f)
+                page.draw(painter, demo)
+                canvas.restore()
+            }
+        }
+        thumbCache.put(id, bitmap)
+        return bitmap
+    }
+
+    /** Görselli seçim listesi: tek seçimde dokununca seçer, çoklu seçimde işaretler. */
+    private fun previewDialog(
+        title: String, options: List<String>, multi: Boolean, checked: BooleanArray,
+        factory: (Int) -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>,
+        onPick: (Int) -> Unit, onOk: () -> Unit,
+    ) {
+        val list = android.widget.ListView(this)
+        lateinit var dialog: AlertDialog
+        val adapter = object : android.widget.BaseAdapter() {
+            override fun getCount() = options.size
+            override fun getItem(position: Int) = options[position]
+            override fun getItemId(position: Int) = position.toLong()
+            override fun getView(position: Int, convertView: android.view.View?, parent: android.view.ViewGroup?): android.view.View {
+                val row = LinearLayout(this@MainActivity)
+                row.orientation = LinearLayout.HORIZONTAL
+                row.gravity = android.view.Gravity.CENTER_VERTICAL
+                row.setPadding(dp(10), dp(6), dp(10), dp(6))
+                val image = android.widget.ImageView(this@MainActivity)
+                image.setImageBitmap(thumbnail("$title:$position") { factory(position) })
+                row.addView(image, LinearLayout.LayoutParams(dp(150), dp(112)))
+                val name = android.widget.TextView(this@MainActivity)
+                name.text = options[position]
+                name.textSize = 15f
+                name.setTextColor(0xFFF5F5F7.toInt())
+                name.setPadding(dp(12), 0, dp(8), 0)
+                row.addView(name, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                if (multi) {
+                    val box = CheckBox(this@MainActivity)
+                    box.isChecked = checked[position]
+                    box.isClickable = false
+                    box.isFocusable = false
+                    row.addView(box)
+                }
+                return row
+            }
+        }
+        list.adapter = adapter
+        list.setOnItemClickListener { _, _, i, _ ->
+            if (multi) { checked[i] = !checked[i]; adapter.notifyDataSetChanged() }
+            else { onPick(i); dialog.dismiss() }
+        }
+        val builder = AlertDialog.Builder(this).setTitle(title).setView(list)
+        if (multi) builder.setPositiveButton("Tamam") { _, _ -> onOk() } else builder.setNegativeButton("Kapat", null)
+        dialog = builder.create()
+        dialog.show()
+    }
+
+    private fun LinearLayout.multi(label: String, key: String, options: List<String>, def: Int, thumb: ((Int) -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>)? = null) {
         lateinit var button: Button
         fun update() {
             button.text = "$label:  " + when (env.getInt("$key.mod", 0)) {
@@ -671,9 +773,19 @@ class MainActivity : Activity() {
             AlertDialog.Builder(context).setTitle(label)
                 .setItems(arrayOf("Tek bir tane seç", "İşaretlediklerimi sırayla oynat", "İşaretlediklerimi rastgele oynat")) { _, mode ->
                     if (mode == 0) {
-                        AlertDialog.Builder(context).setTitle(label).setItems(options.toTypedArray()) { _, i ->
+                        if (thumb != null) {
+                            previewDialog(label, options, false, BooleanArray(options.size), thumb, { i -> env.putInt("$key.mod", 0); env.putInt(key, i); update() }, {})
+                        } else AlertDialog.Builder(context).setTitle(label).setItems(options.toTypedArray()) { _, i ->
                             env.putInt("$key.mod", 0); env.putInt(key, i); update()
                         }.show()
+                    } else if (thumb != null) {
+                        val marked = set("$key.sec")
+                        val checked = BooleanArray(options.size) { marked.isEmpty() || it.toString() in marked }
+                        previewDialog("Hangileri?", options, true, checked, thumb, {}, {
+                            env.put("$key.sec", checked.indices.filter { checked[it] }.joinToString(","))
+                            env.putInt("$key.mod", mode)
+                            update()
+                        })
                     } else {
                         val marked = set("$key.sec")
                         val checked = BooleanArray(options.size) { marked.isEmpty() || it.toString() in marked }
@@ -711,12 +823,13 @@ class MainActivity : Activity() {
         add(bar)
     }
 
-    private fun LinearLayout.field(label: String, key: String, def: String) {
+    private fun LinearLayout.field(label: String, key: String, def: String, multiline: Boolean = false) {
         title(label, 13f)
         val edit = EditText(context)
         edit.setText(env.get(key, def))
         edit.setTextColor(0xFFFFFFFF.toInt())
-        edit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        edit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or (if (multiline) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0)
+        if (multiline) edit.minLines = 4
         edit.background = rounded(Col.DARK)
         edit.setPadding(dp(14), dp(12), dp(14), dp(12))
         edit.addTextChangedListener(object : TextWatcher {

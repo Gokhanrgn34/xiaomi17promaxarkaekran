@@ -27,10 +27,34 @@ object Actions {
             command == "kilit" -> Rear.command(app, "input", "keyevent", "KEYCODE_POWER")
             command == "uyu" -> Rear.sleep()
             command == "ac-kapat" -> toggle(app)
+            command.startsWith("dokun:") -> touch(app, command.removePrefix("dokun:"))
             command.startsWith("sayfa:") -> {
                 app.deck.find(command.substringAfter(':'))?.let { app.deck.open(it, env) }
                 if (!KeeperService.running) toggle(app) else Rear.wakeUp(app)
             }
+        }
+    }
+
+    /** Arka ekran dokunmatik yüzeyi: ön ekrana dokunma/kaydırma/tuş gönderir (Shizuku). */
+    @Suppress("DEPRECATION")
+    private fun touch(app: App, spec: String) {
+        val kind = spec.substringBefore(':')
+        val arg = spec.substringAfter(':')
+        val size = android.graphics.Point().also {
+            app.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.getRealSize(it)
+        }
+        fun px(f: String, max: Int) = ((f.toFloatOrNull() ?: 0.5f) * max).toInt().toString()
+        val n = arg.split(',')
+        when (kind) {
+            "tap" -> if (n.size >= 2) Rear.command(app, "input", "-d", "0", "tap", px(n[0], size.x), px(n[1], size.y))
+            "long" -> if (n.size >= 2) {
+                val x = px(n[0], size.x); val y = px(n[1], size.y)
+                Rear.command(app, "input", "-d", "0", "swipe", x, y, x, y, "700")
+            }
+            "swipe" -> if (n.size >= 5) Rear.command(app, "input", "-d", "0", "swipe",
+                px(n[0], size.x), px(n[1], size.y), px(n[2], size.x), px(n[3], size.y), n[4])
+            "tus" -> if (arg == "bildirim") Rear.command(app, "cmd", "statusbar", "expand-notifications")
+                else Rear.command(app, "input", "-d", "0", "keyevent", arg)
         }
     }
 

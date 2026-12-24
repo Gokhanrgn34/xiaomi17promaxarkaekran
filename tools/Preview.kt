@@ -76,6 +76,8 @@ open class FakeEnv : Env {
     override fun apps() = (1..23).map { AppInfo("p$it", "Uygulama $it") }
     override fun action(command: String) { actions.add(command) }
     override fun callAction(action: String) { actions.add(action) }
+    var loc: Loc? = Loc(41.015, 28.979, 8f)
+    override fun location() = loc
     override fun usage() = Usage(47, 1310, 58, 9, listOf(30, 55, 20, 80, 45, 62, 47))
     override fun stats() = SystemStats(6_800_000_000, 12_000_000_000, 190_000_000_000, 512_000_000_000, 93_000_000)
     override fun notifications() = listOf(Note("WhatsApp", "Ayşe", "Akşam görüşelim mi?", 1_791_630_900_000L, "a", "com.whatsapp", true), Note("Takvim", "Toplantı", "15:00 proje görüşmesi", 1_791_630_800_000L, "b", "takvim"))
@@ -213,6 +215,34 @@ fun main(args: Array<String>) {
         cd.tap(px + 520, Panel.PAGE_Y + 430f, led); check(led.actions.lastOrNull() == "kapat", "geri gelince çalışır")
         led.prefs["arama.yazi"] = "Toplantıdayım, sonra ararım"; render { cd.draw(it, led) }
         led.ringing = null
+    }
+    run {
+        val f = FlipClock(); f.vw = 976f; f.vh = 596f; f.inset = 296f
+        val sheet = BufferedImage(680 * 5, 596 * 4, BufferedImage.TYPE_INT_RGB)
+        val sg = sheet.createGraphics()
+        for (th in 0 until 20) {
+            led.prefs["retro.tema"] = th.toString()
+            for (k in 0 until 3) { led.clock += 100; render { f.draw(it, led) } }
+            led.clock += 20000; render { f.draw(it, led) }; led.clock += 240
+            val img = render { f.draw(it, led) }
+            sg.drawImage(img.getSubimage(296, 0, 680, 596), (th % 5) * 680, (th / 5) * 596, null)
+        }
+        sg.dispose(); ImageIO.write(sheet, "png", File("/tmp/claude-0/retro.png"))
+        val extra = BufferedImage(680 * 3, 596, BufferedImage.TYPE_INT_RGB); val eg = extra.createGraphics()
+        for ((n, pg) in listOf<Page>(Touchpad(), Teleprompter(), ParkPage()).withIndex()) {
+            pg.vw = 976f; pg.vh = 596f; pg.inset = 296f
+            if (pg is ParkPage) { pg.vw = 640f; pg.vh = 480f; pg.inset = 0f; led.prefs["park.lat"] = "41.0150"; led.prefs["park.lon"] = "28.9800"; led.prefs["park.zaman"] = (led.now() - 3_600_000).toString() }
+            for (k in 0 until 4) { led.clock += 100; render { pg.draw(it, led) } }
+            if (pg is Teleprompter) { pg.tap(500f, 300f, led); for (k in 0 until 30) { led.clock += 100; render { pg.draw(it, led) } } }
+            eg.drawImage(render { pg.draw(it, led) }.getSubimage(296, 0, 680, 596), n * 680, 0, null)
+        }
+        eg.dispose(); ImageIO.write(extra, "png", File("/tmp/claude-0/ekstra.png"))
+        // dokunmatik: tıklama ve kaydırma komutları
+        val tp = Touchpad(); tp.vw = 976f; tp.vh = 596f; tp.inset = 296f
+        led.actions.clear(); tp.tap(600f, 300f, led); check(led.actions.last().startsWith("dokun:tap:"), "dokunmatik tıklama")
+        tp.drag(0f, -200f, led); led.clock += 200; render { tp.draw(it, led) }; check(led.actions.last().startsWith("dokun:swipe:"), "dokunmatik kaydırma")
+        tp.tap(976f - 80f, 60f, led); check(led.actions.last() == "dokun:tus:KEYCODE_BACK", "dokunmatik geri")
+        led.prefs.remove("park.lat"); led.prefs.remove("park.lon")
     }
     led.plugged = false; render { rd.draw(it, led) }; led.plugged = true; render { rd.draw(it, led) }
     // Bildirime yanıt akışı

@@ -35,7 +35,9 @@ enum class Align { LEFT, CENTER, RIGHT }
 enum class Dir { LEFT, RIGHT, UP, DOWN }
 
 /** Sayfanın açıkken ihtiyaç duyduğu donanım. */
-enum class Need { TILT, COMPASS, STEPS, SPEED, LIGHT, AUDIO }
+enum class Need { TILT, COMPASS, STEPS, SPEED, LIGHT, AUDIO, LOCATION }
+
+data class Loc(val lat: Double, val lon: Double, val acc: Float)
 
 data class Battery(
     val level: Int, val charging: Boolean, val tempC: Float, val volt: Float,
@@ -74,6 +76,7 @@ interface Env {
     fun heading(): Float?
     fun steps(): Int?
     fun speedKmh(): Float?
+    fun location(): Loc? = null
     fun lux(): Float?
     fun get(key: String, def: String): String
     fun put(key: String, value: String)
