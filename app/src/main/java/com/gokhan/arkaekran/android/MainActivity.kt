@@ -193,6 +193,18 @@ class MainActivity : Activity() {
         column.button("Shizuku izni ver") { askShizuku() }
         column.title("Ayarlar", 18f)
         for ((id, label) in sections) column.button(label) { show(id) }
+        column.title("Yedek", 18f)
+        column.title("Güncelleme ayarları silmez. Yine de telefonu değiştirirsen ya da uygulamayı kaldırıp kurarsan ayarlarını buradan geri yükleyebilirsin. (Eklediğin resim ve videolar yedeğe girmez.)", 13f)
+        column.button("Ayarları dosyaya kaydet (yedekle)") {
+            startActivityForResult(
+                Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_TITLE, "ArkaEkran-ayarlar.json"),
+                BACKUP,
+            )
+        }
+        column.button("Ayarları dosyadan geri yükle") {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE), RESTORE)
+        }
     }
 
     private fun screenSection() {
@@ -566,6 +578,20 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == BACKUP && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            val ok = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(env.exportSettings().toByteArray()) } }.isSuccess
+            toast(if (ok) "Ayarlar kaydedildi" else "Kaydedilemedi")
+            return
+        }
+        if (requestCode == RESTORE && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            val text = runCatching { contentResolver.openInputStream(uri)!!.use { String(it.readBytes()) } }.getOrNull()
+            val n = if (text == null) -1 else env.importSettings(text)
+            toast(if (n < 0) "Bu bir Arka Ekran yedeği değil" else "$n ayar geri yüklendi")
+            if (n >= 0) recreate()
+            return
+        }
         if (requestCode != PICK || resultCode != RESULT_OK || data == null) return
         val clip = data.clipData
         val uris = if (clip != null) (0 until clip.itemCount).map { clip.getItemAt(it).uri } else listOfNotNull(data.data)
@@ -851,5 +877,7 @@ class MainActivity : Activity() {
 
     private companion object {
         const val PICK = 3
+        const val BACKUP = 4
+        const val RESTORE = 5
     }
 }

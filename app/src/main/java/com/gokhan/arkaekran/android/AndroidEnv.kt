@@ -85,6 +85,25 @@ class AndroidEnv(private val context: Context) : Env, SensorEventListener, Locat
     override fun uptime() = SystemClock.elapsedRealtime()
     override val accent get() = Col.ACCENTS[(prefs.getString("renk", "0")?.toIntOrNull() ?: 0).mod(Col.ACCENTS.size)]
     override fun get(key: String, def: String) = prefs.getString(key, def) ?: def
+    /** Bütün ayarları JSON metni olarak verir (yedek için). */
+    fun exportSettings(): String {
+        val out = org.json.JSONObject()
+        for ((k, v) in prefs.all) if (v != null) out.put(k, v.toString())
+        return org.json.JSONObject().put("uygulama", "ArkaEkran").put("ayarlar", out).toString(2)
+    }
+
+    /** Yedekten ayarları geri yükler; kaç ayar yüklendiğini döndürür, geçersizse -1. */
+    fun importSettings(text: String): Int {
+        val root = runCatching { org.json.JSONObject(text) }.getOrNull() ?: return -1
+        if (root.optString("uygulama") != "ArkaEkran") return -1
+        val data = root.optJSONObject("ayarlar") ?: return -1
+        val edit = prefs.edit()
+        var n = 0
+        for (k in data.keys()) { edit.putString(k, data.optString(k)); n++ }
+        edit.apply()
+        return n
+    }
+
     override fun put(key: String, value: String) {
         if (prefs.getString(key, null) != value) prefs.edit().putString(key, value).apply()
     }

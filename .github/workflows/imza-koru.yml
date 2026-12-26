@@ -1,0 +1,19 @@
+name: İmza anahtarını canlı tut
+
+# GitHub kullanılmayan önbelleği 7 gün sonra siler; anahtar silinirse yeni sürüm eskisinin
+# üstüne kurulamaz. Bu iş anahtarı 2 günde bir kullanarak silinmesini engeller.
+on:
+  schedule:
+    - cron: '17 4 */2 * *'
+  workflow_dispatch:
+
+jobs:
+  canli:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        id: anahtar
+        with:
+          path: ~/.android/debug.keystore
+          key: imza-anahtari-v1
+      - run: echo "Anahtar bulundu: ${{ steps.anahtar.outputs.cache-hit }}"

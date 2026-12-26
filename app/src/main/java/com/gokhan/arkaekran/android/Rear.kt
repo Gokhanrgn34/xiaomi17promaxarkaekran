@@ -131,15 +131,34 @@ object Rear {
             }
             // Ön ekranda kamera açıkken Xiaomi'nin "arka ekrana kaydır" özelliğine karışma.
             if (quiet && cameraActive()) return@execute
+            if (!quiet) {
+                log = ""
+                note("hedef ekran=$id")
+                // Arka ekran kapalıysa sistem pencereyi ön ekrana atar; önce uyandır.
+                exec("input", "-d", id.toString(), "keyevent", "KEYCODE_WAKEUP")
+                Thread.sleep(400)
+            }
+            fun placed() = tasks().firstOrNull { it.component.startsWith("${app.packageName}/") && it.display == id }
             var ok = exec("am", "start", "--display", id.toString(), "-n", component) != null
-            if (!ok) ok = startAndMove(component, RearActivity::class.java.simpleName, id) != null
+            note("am start: ${if (ok) "tamam" else lastError}")
+            if (ok) {
+                Thread.sleep(500)
+                if (placed() == null) {
+                    // Başka ekranda açıldıysa arka ekrana taşı.
+                    val t = tasks().firstOrNull { it.component.startsWith("${app.packageName}/") }
+                    note("görev: ${t?.let { "${it.id} kök=${it.root} ekran=${it.display}" } ?: "yok"}")
+                    if (t != null) { moveTask(t, id); Thread.sleep(400) }
+                    ok = placed() != null
+                }
+            }
+            if (!ok) { ok = startAndMove(component, RearActivity::class.java.simpleName, id) != null; note("yedek yol: $ok") }
             if (ok) {
                 // Xiaomi'nin arka ekran uygulaması bir kez yeniden başlatılır; böylece başlatıcısı
                 // ekran karardığında penceremizin üstüne geri gelmez.
                 if (!quiet) exec("am", "force-stop", XIAOMI)
                 exec("input", "-d", id.toString(), "keyevent", "KEYCODE_WAKEUP")
             } else if (!quiet) {
-                toast(app, "Arka ekrana açılamadı. Telefonun kilidini açıp tekrar dene.")
+                toast(app, "Arka ekrana açılamadı: " + (lastError.ifBlank { log.lines().lastOrNull { it.isNotBlank() } ?: "" }) + " (Ayarlar → Uygulamalar → açma günlüğü)")
             }
         }
     }
