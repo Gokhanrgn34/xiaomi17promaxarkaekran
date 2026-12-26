@@ -711,7 +711,7 @@ class MainActivity : Activity() {
     }
 
     /** Tek seçim, ya da işaretlenenleri sırayla / rastgele oynatma. */
-    private val thumbCache = android.util.LruCache<String, android.graphics.Bitmap>(80)
+    private val thumbCache = android.util.LruCache<String, android.graphics.Bitmap>(200)
 
     /** Seçeneğin küçük canlı önizlemesi; gerçek ayarlara dokunmaz. */
     private fun thumbnail(id: String, factory: () -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>): android.graphics.Bitmap {

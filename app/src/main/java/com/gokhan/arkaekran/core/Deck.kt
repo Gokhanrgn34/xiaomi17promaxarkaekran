@@ -1,6 +1,7 @@
 package com.gokhan.arkaekran.core
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -62,7 +63,32 @@ val TRANSITIONS = listOf(
 val LENS_STYLES = listOf("Yok", "Halka", "Nabız", "Gökkuşağı", "Gözler", "Radar", "Yörünge", "Pil halkası", "Saat halkası", "Ses halkası", "Kıvılcım",
     "RGB LED çember", "Sıralı LED", "Komple LED kaplama", "RGB nefes", "Çift dönen halka", "Kesik çizgiler", "Renk dalgası",
     "Polis ışığı", "Neon tüp", "Ateş halkası", "Yıldız parıltısı", "Elektrik", "Çift yönlü kovalamaca", "Kalp atışı",
-    "Disko", "Dalgalı halka", "Dolan halka", "Tik tak çizgileri", "Çift katman RGB")
+    "Disko", "Dalgalı halka", "Dolan halka", "Tik tak çizgileri", "Çift katman RGB",
+    "Ateş · Dönen noktalar", "Buz · Dönen noktalar", "Orman · Dönen noktalar", "Gün batımı · Dönen noktalar",
+    "Okyanus · Dönen noktalar", "Neon · Dönen noktalar", "Altın · Dönen noktalar", "Mor rüya · Dönen noktalar",
+    "Gökkuşağı · Dönen noktalar", "Şeker · Dönen noktalar", "Ateş · Kuyruklu yıldız", "Buz · Kuyruklu yıldız",
+    "Orman · Kuyruklu yıldız", "Gün batımı · Kuyruklu yıldız", "Okyanus · Kuyruklu yıldız", "Neon · Kuyruklu yıldız",
+    "Altın · Kuyruklu yıldız", "Mor rüya · Kuyruklu yıldız", "Gökkuşağı · Kuyruklu yıldız", "Şeker · Kuyruklu yıldız",
+    "Ateş · Parlayan halka", "Buz · Parlayan halka", "Orman · Parlayan halka", "Gün batımı · Parlayan halka",
+    "Okyanus · Parlayan halka", "Neon · Parlayan halka", "Altın · Parlayan halka", "Mor rüya · Parlayan halka",
+    "Gökkuşağı · Parlayan halka", "Şeker · Parlayan halka", "Ateş · Işın demeti", "Buz · Işın demeti",
+    "Orman · Işın demeti", "Gün batımı · Işın demeti", "Okyanus · Işın demeti", "Neon · Işın demeti",
+    "Altın · Işın demeti", "Mor rüya · Işın demeti", "Gökkuşağı · Işın demeti", "Şeker · Işın demeti",
+    "Ateş · Dalga halka", "Buz · Dalga halka", "Orman · Dalga halka", "Gün batımı · Dalga halka",
+    "Okyanus · Dalga halka", "Neon · Dalga halka", "Altın · Dalga halka", "Mor rüya · Dalga halka",
+    "Gökkuşağı · Dalga halka", "Şeker · Dalga halka", "Ateş · Yıldız yağmuru", "Buz · Yıldız yağmuru",
+    "Orman · Yıldız yağmuru", "Gün batımı · Yıldız yağmuru", "Okyanus · Yıldız yağmuru", "Neon · Yıldız yağmuru",
+    "Altın · Yıldız yağmuru", "Mor rüya · Yıldız yağmuru", "Gökkuşağı · Yıldız yağmuru", "Şeker · Yıldız yağmuru",
+    "Ateş · Dolan parçalar", "Buz · Dolan parçalar", "Orman · Dolan parçalar", "Gün batımı · Dolan parçalar",
+    "Okyanus · Dolan parçalar", "Neon · Dolan parçalar", "Altın · Dolan parçalar", "Mor rüya · Dolan parçalar",
+    "Gökkuşağı · Dolan parçalar", "Şeker · Dolan parçalar", "Ateş · Spiral kollar", "Buz · Spiral kollar",
+    "Orman · Spiral kollar", "Gün batımı · Spiral kollar", "Okyanus · Spiral kollar", "Neon · Spiral kollar",
+    "Altın · Spiral kollar", "Mor rüya · Spiral kollar", "Gökkuşağı · Spiral kollar", "Şeker · Spiral kollar",
+    "Ateş · Dönen çokgen", "Buz · Dönen çokgen", "Orman · Dönen çokgen", "Gün batımı · Dönen çokgen",
+    "Okyanus · Dönen çokgen", "Neon · Dönen çokgen", "Altın · Dönen çokgen", "Mor rüya · Dönen çokgen",
+    "Gökkuşağı · Dönen çokgen", "Şeker · Dönen çokgen", "Ateş · Yanıp sönen LED", "Buz · Yanıp sönen LED",
+    "Orman · Yanıp sönen LED", "Gün batımı · Yanıp sönen LED", "Okyanus · Yanıp sönen LED", "Neon · Yanıp sönen LED",
+    "Altın · Yanıp sönen LED", "Mor rüya · Yanıp sönen LED", "Gökkuşağı · Yanıp sönen LED", "Şeker · Yanıp sönen LED")
 val LENS_MODES = listOf("Otomatik (tam ekran sayfada gizli)", "Her zaman göster (tam ekranda da)", "Yalnızca tam ekranda")
 val LENS_COLORS = listOf("Tema rengi", "RGB (renk değiştirir)", "Kırmızı", "Turuncu", "Sarı", "Yeşil", "Camgöbeği", "Mavi", "Mor", "Pembe", "Beyaz")
 private fun lensCol(env: Env, k: Float): Int = when (env.getInt("lens.renk", 0)) {
@@ -73,7 +99,84 @@ private fun lensCol(env: Env, k: Float): Int = when (env.getInt("lens.renk", 0))
 }
 private fun dot(p: Painter, x: Float, y: Float, r: Float, a: Float, rad: Float, color: Int, size: Float) =
     p.circle(x + cos(a) * rad, y + sin(a) * rad, size, color)
+
+private val PALS: List<IntArray> = listOf(
+    longArrayOf(0xFFFF3B30, 0xFFFF9500, 0xFFFFD60A), longArrayOf(0xFFFFFFFF, 0xFF64D2FF, 0xFF0A84FF),
+    longArrayOf(0xFF1E8E3E, 0xFF32D74B, 0xFFB8F5A0), longArrayOf(0xFFFF9F0A, 0xFFFF375F, 0xFFBF5AF2),
+    longArrayOf(0xFF0A84FF, 0xFF64D2FF, 0xFF30D5C8), longArrayOf(0xFFFF2D95, 0xFF00F0FF, 0xFFFF2D95),
+    longArrayOf(0xFFFFD60A, 0xFFFF9F0A, 0xFFFFF3B0), longArrayOf(0xFF7B2FF7, 0xFFBF5AF2, 0xFFFF6AD5),
+    longArrayOf(0xFFFF3B30, 0xFFFFD60A, 0xFF32D74B, 0xFF0A84FF, 0xFFBF5AF2), longArrayOf(0xFFFF8FB8, 0xFFFFFFFF, 0xFF8FE9FF),
+).map { a -> IntArray(a.size) { a[it].toInt() } }
+private fun palCol(pal: IntArray, k: Float): Int {
+    val f = (((k % 1f) + 1f) % 1f) * pal.size
+    val i = f.toInt() % pal.size; val j = (i + 1) % pal.size; val m = f - f.toInt()
+    fun ch(sh: Int) = (((pal[i] shr sh and 255) * (1 - m) + (pal[j] shr sh and 255) * m).toInt() and 255) shl sh
+    return ch(24) or ch(16) or ch(8) or ch(0)
+}
+private fun drawGen(p: Painter, env: Env, style: Int, x: Float, y: Float, r: Float, n: Int, t: Float) {
+    val g = style - 30
+    val pal = PALS[g % 10]
+    val tp = 2 * PI.toFloat()
+    val dir = if (n == 0) 1f else -1f
+    when (g / 10) {
+        0 -> for (i in 0 until 24) {
+            val a = i * tp / 24 + t * 1.2f * dir
+            dot(p, x, y, r, a, r + 16, palCol(pal, i / 24f + t * 0.1f), 6f + 3f * sin(t * 3 + i))
+        }
+        1 -> for (c in 0..1) for (j in 0 until 26) {
+            val a = t * 3f * dir + c * PI.toFloat() - j * 0.07f
+            dot(p, x, y, r, a, r + 16, Col.alpha(palCol(pal, j / 26f), 1f - j / 26f), 11f - j * 0.38f)
+        }
+        2 -> {
+            val k = 0.5f + 0.5f * sin(t * 2f + n)
+            for (w in 3 downTo 1) p.circle(x, y, r + 14, Col.alpha(palCol(pal, k), 0.10f * (4 - w) + 0.05f), 8f * w + 6f * k)
+            p.circle(x, y, r + 14, Col.alpha(Col.WHITE, 0.9f), 3f)
+        }
+        3 -> for (i in 0 until 48) {
+            val a = i * tp / 48
+            val l = 8f + 26f * abs(sin(t * 2f + i * 0.5f))
+            p.line(x + cos(a) * (r + 6), y + sin(a) * (r + 6), x + cos(a) * (r + 6 + l), y + sin(a) * (r + 6 + l), palCol(pal, i / 48f + t * 0.1f), 5f)
+        }
+        4 -> for (ring in 0..1) {
+            var px = x + r + 16; var py = y
+            for (i in 1..80) {
+                val a = i * tp / 80
+                val rr = r + 14 + ring * 14 + 7f * sin(a * (6 + ring * 3) + t * 3f * (if (ring == 0) 1 else -1))
+                val nx = x + cos(a) * rr; val ny = y + sin(a) * rr
+                p.line(px, py, nx, ny, palCol(pal, i / 80f + ring * 0.5f), 5f); px = nx; py = ny
+            }
+        }
+        5 -> for (i in 0 until 22) {
+            val k = (t * 0.8f + noise(i, n)) % 1f
+            val a = noise(i, n + 5) * tp
+            dot(p, x, y, r, a, r + 8 + k * 42, Col.alpha(palCol(pal, noise(i, 2)), 1 - k), 6f * (1 - k) + 1.5f)
+        }
+        6 -> {
+            val head = (t * 3f).toInt() % 14
+            for (i in 0 until 12) p.arc(x, y, r + 14, i * 30f - 90f, 26f, Col.alpha(palCol(pal, i / 12f), if (i <= head) 1f else 0.12f), 16f)
+        }
+        7 -> for (arm in 0 until 3) for (j in 0 until 22) {
+            val a = arm * tp / 3 + j * 0.13f + t * 1.5f * dir
+            dot(p, x, y, r, a, r + 8 + j * 1.6f, Col.alpha(palCol(pal, j / 22f), j / 22f), 2.5f + j * 0.2f)
+        }
+        8 -> for (poly in 0..1) {
+            val sides = 5 + poly
+            val rot = t * (0.8f + poly * 0.4f) * dir * (if (poly == 0) 1 else -1)
+            val rr = r + 20 + poly * 12
+            for (i in 0 until sides) {
+                val a1 = rot + i * tp / sides; val a2 = rot + (i + 1) * tp / sides
+                p.line(x + cos(a1) * rr, y + sin(a1) * rr, x + cos(a2) * rr, y + sin(a2) * rr, palCol(pal, i / sides.toFloat() + poly * 0.5f), 5f)
+                p.circle(x + cos(a1) * rr, y + sin(a1) * rr, 5f, Col.WHITE)
+            }
+        }
+        else -> for (ring in 0..1) for (i in 0 until 36) {
+            val on = (i + (t * 6f).toInt() + ring) % 2 == 0
+            dot(p, x, y, r, i * tp / 36, r + 10 + ring * 14, Col.alpha(palCol(pal, i / 36f + ring * 0.5f), if (on) 1f else 0.15f), 5f)
+        }
+    }
+}
 private fun drawLensExtra(p: Painter, env: Env, style: Int, x: Float, y: Float, r: Float, n: Int, t: Float) {
+    if (style >= 30) { drawGen(p, env, style, x, y, r, n, t); return }
     val tp = 2 * PI.toFloat()
     when (style) {
         11 -> for (i in 0 until 48) dot(p, x, y, r, i * tp / 48, r + 16, hsv((i / 48f + t * 0.3f) % 1f), 7f)
