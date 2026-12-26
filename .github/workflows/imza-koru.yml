@@ -16,4 +16,4 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: imza-anahtari-v1
-      - run: echo "Anahtar bulundu: ${{ steps.anahtar.outputs.cache-hit }}"
+      - run: 'echo "Anahtar bulundu mu: ${{ steps.anahtar.outputs.cache-hit }}"'
