@@ -220,7 +220,9 @@ class MainActivity : Activity() {
         val colors = listOf("Turuncu", "Mavi", "Yeşil", "Mor", "Pembe", "Camgöbeği", "Sarı", "Beyaz")
         column.choice("Tema rengi", "renk", 0, colors)
         column.title("Kameraların çevresi", 17f)
-        column.multi("Kamera süsü", "lens.sus", LENS_STYLES, 0)
+        column.multi("Kamera süsü", "lens.sus", LENS_STYLES, 0) { i -> Pair(com.gokhan.arkaekran.core.LensPreview(i), emptyMap()) }
+        column.choice("Süs ne zaman görünsün", "lens.tam", 0, com.gokhan.arkaekran.core.LENS_MODES)
+        column.choice("Süs rengi (yeni süslerde)", "lens.renk", 0, com.gokhan.arkaekran.core.LENS_COLORS)
         column.slider("Merceklerin yatay yeri", "lens.x", 148, 60, 240, "")
         column.slider("Üst mercek yüksekliği", "lens.y1", 160, 60, 280, "")
         column.slider("Alt mercek yüksekliği", "lens.y2", 436, 300, 540, "")

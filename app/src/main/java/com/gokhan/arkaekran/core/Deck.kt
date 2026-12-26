@@ -59,7 +59,141 @@ val TRANSITIONS = listOf(
 )
 
 /** Kameraların çevresine çizilen süsler. */
-val LENS_STYLES = listOf("Yok", "Halka", "Nabız", "Gökkuşağı", "Gözler", "Radar", "Yörünge", "Pil halkası", "Saat halkası", "Ses halkası", "Kıvılcım")
+val LENS_STYLES = listOf("Yok", "Halka", "Nabız", "Gökkuşağı", "Gözler", "Radar", "Yörünge", "Pil halkası", "Saat halkası", "Ses halkası", "Kıvılcım",
+    "RGB LED çember", "Sıralı LED", "Komple LED kaplama", "RGB nefes", "Çift dönen halka", "Kesik çizgiler", "Renk dalgası",
+    "Polis ışığı", "Neon tüp", "Ateş halkası", "Yıldız parıltısı", "Elektrik", "Çift yönlü kovalamaca", "Kalp atışı",
+    "Disko", "Dalgalı halka", "Dolan halka", "Tik tak çizgileri", "Çift katman RGB")
+val LENS_MODES = listOf("Otomatik (tam ekran sayfada gizli)", "Her zaman göster (tam ekranda da)", "Yalnızca tam ekranda")
+val LENS_COLORS = listOf("Tema rengi", "RGB (renk değiştirir)", "Kırmızı", "Turuncu", "Sarı", "Yeşil", "Camgöbeği", "Mavi", "Mor", "Pembe", "Beyaz")
+private fun lensCol(env: Env, k: Float): Int = when (env.getInt("lens.renk", 0)) {
+    0 -> env.accent
+    1 -> hsv(((k + env.uptime() / 5000f) % 1f + 1f) % 1f)
+    2 -> Col.RED; 3 -> Col.ORANGE; 4 -> Col.YELLOW; 5 -> Col.GREEN; 6 -> Col.CYAN; 7 -> Col.BLUE; 8 -> Col.PURPLE; 9 -> Col.PINK
+    else -> Col.WHITE
+}
+private fun dot(p: Painter, x: Float, y: Float, r: Float, a: Float, rad: Float, color: Int, size: Float) =
+    p.circle(x + cos(a) * rad, y + sin(a) * rad, size, color)
+private fun drawLensExtra(p: Painter, env: Env, style: Int, x: Float, y: Float, r: Float, n: Int, t: Float) {
+    val tp = 2 * PI.toFloat()
+    when (style) {
+        11 -> for (i in 0 until 48) dot(p, x, y, r, i * tp / 48, r + 16, hsv((i / 48f + t * 0.3f) % 1f), 7f)
+        12 -> for (i in 0 until 40) {
+            val head = (t * 14f + n * 20) % 40
+            val d = ((head - i) % 40 + 40) % 40
+            val c = lensCol(env, i / 40f)
+            dot(p, x, y, r, i * tp / 40, r + 16, if (d < 10) Col.alpha(c, 1f - d / 10f) else Col.alpha(c, 0.12f), if (d < 1) 10f else 7f)
+        }
+        13 -> {
+            val k = 0.55f + 0.25f * sin(t * 3f)
+            p.circle(x, y, r, Col.alpha(lensCol(env, 0f), k))
+            for (i in 0 until 36) dot(p, x, y, r, i * tp / 36, r + 12, hsv((i / 36f + t * 0.4f) % 1f), 8f)
+        }
+        14 -> {
+            val k = 0.5f + 0.5f * sin(t * 2.2f)
+            for (i in 0 until 36) p.arc(x, y, r + 14, i * 10f, 10.5f, hsv((i / 36f + t * 0.15f) % 1f), 8f + 14f * k)
+        }
+        15 -> {
+            for (i in 0 until 3) p.arc(x, y, r + 10, t * 120 + i * 120f, 80f, lensCol(env, i / 3f), 10f)
+            for (i in 0 until 3) p.arc(x, y, r + 28, -t * 160 + i * 120f, 80f, lensCol(env, 0.5f + i / 3f), 10f)
+        }
+        16 -> for (i in 0 until 16) p.arc(x, y, r + 16, t * 70 + i * 22.5f, 13f, lensCol(env, i / 16f), 14f)
+        17 -> for (i in 0 until 60) {
+            val v = 0.5f + 0.5f * sin(t * 4f - i * 0.35f)
+            p.arc(x, y, r + 14, i * 6f, 6.5f, Col.alpha(lensCol(env, i / 60f), 0.1f + 0.9f * v), 8f + 10f * v)
+        }
+        18 -> {
+            val on = (t * 5f).toInt() % 2 == 0
+            val a = if (on) 0f else 180f
+            p.arc(x, y, r + 14, a + 90, 180f, Col.alpha(Col.RED, if (on) 1f else 0.15f), 18f)
+            p.arc(x, y, r + 14, a + 270, 180f, Col.alpha(Col.BLUE, if (on) 0.15f else 1f), 18f)
+        }
+        19 -> {
+            val fl = if (sin(t * 23f + n) > 0.93f) 0.6f else 1f
+            val c = lensCol(env, 0f)
+            p.circle(x, y, r + 14, Col.alpha(c, 0.12f * fl), 34f)
+            p.circle(x, y, r + 14, Col.alpha(c, 0.3f * fl), 20f)
+            p.circle(x, y, r + 14, Col.alpha(Col.WHITE, 0.95f * fl), 5f)
+        }
+        20 -> for (i in 0 until 40) {
+            val k = (t * 1.6f + noise(i, n + 9)) % 1f
+            val a = i * tp / 40
+            val col = if (k < 0.4f) Col.YELLOW else if (k < 0.7f) Col.ORANGE else Col.RED
+            dot(p, x, y, r, a, r + 6 + k * 34, Col.alpha(col, 1 - k), 9f * (1 - k) + 2f)
+        }
+        21 -> for (i in 0 until 12) {
+            val a = i * tp / 12
+            val v = (0.5f + 0.5f * sin(t * 3f + i * 1.7f)).coerceIn(0f, 1f)
+            val cx = x + cos(a) * (r + 18); val cy = y + sin(a) * (r + 18)
+            val c = Col.alpha(lensCol(env, i / 12f), 0.3f + 0.7f * v); val l = 6f + 14f * v
+            p.line(cx - l, cy, cx + l, cy, c, 4f); p.line(cx, cy - l, cx, cy + l, c, 4f)
+            p.circle(cx, cy, 4f, Col.WHITE)
+        }
+        22 -> {
+            val seg = 72
+            var px = x + (r + 14); var py = y
+            val c = lensCol(env, 0f)
+            val seed = (t * 12).toInt()
+            for (i in 1..seg) {
+                val a = i * tp / seg
+                val j = if (i == seg) 0f else (noise(i, seed + n * 50) - 0.5f) * 22f
+                val nx = x + cos(a) * (r + 14 + j); val ny = y + sin(a) * (r + 14 + j)
+                p.line(px, py, nx, ny, c, 4f)
+                p.line(px, py, nx, ny, Col.alpha(Col.WHITE, 0.7f), 1.5f)
+                px = nx; py = ny
+            }
+        }
+        23 -> for (i in 0 until 40) {
+            val head = (t * 12f) % 40
+            val d1 = ((head - i) % 40 + 40) % 40
+            val d2 = ((i - (40 - head)) % 40 + 40) % 40
+            val v = maxOf(if (d1 < 8) 1f - d1 / 8f else 0f, if (d2 < 8) 1f - d2 / 8f else 0f)
+            dot(p, x, y, r, i * tp / 40, r + 16, Col.alpha(lensCol(env, i / 40f), 0.12f + 0.88f * v), 7f + 3f * v)
+        }
+        24 -> {
+            val ph = (t * 1.1f) % 1f
+            val b = if (ph < 0.12f) ph / 0.12f else if (ph < 0.25f) 1f - (ph - 0.12f) / 0.13f
+                else if (ph < 0.37f) (ph - 0.25f) / 0.12f * 0.8f else if (ph < 0.55f) 0.8f * (1f - (ph - 0.37f) / 0.18f) else 0f
+            p.circle(x, y, r + 12 + b * 12, Col.alpha(lensCol(env, 0f), 0.25f + 0.75f * b), 8f + 10f * b)
+        }
+        25 -> for (i in 0 until 24) {
+            val f = (t * 6f + noise(i, n)).toInt()
+            dot(p, x, y, r, i * tp / 24, r + 16, hsv(noise(i, f + n * 7)), 9f)
+        }
+        26 -> {
+            val seg = 90
+            var px = x + (r + 16 + 8 * sin(t * 4f)); var py = y
+            for (i in 1..seg) {
+                val a = i * tp / seg
+                val rr = r + 16 + 9 * sin(a * 8 + t * 4f)
+                val nx = x + cos(a) * rr; val ny = y + sin(a) * rr
+                p.line(px, py, nx, ny, lensCol(env, i / seg.toFloat()), 6f)
+                px = nx; py = ny
+            }
+        }
+        27 -> {
+            val k = (t * 0.35f + n * 0.5f) % 2f
+            val fill = if (k < 1f) k else 2f - k
+            p.arc(x, y, r + 14, 0f, 360f, Col.alpha(Col.WHITE, 0.1f), 14f)
+            if (k < 1f) p.arc(x, y, r + 14, -90f, 360f * fill, lensCol(env, 0f), 14f)
+            else p.arc(x, y, r + 14, -90f + 360f * (1 - fill), 360f * fill, lensCol(env, 0f), 14f)
+        }
+        28 -> {
+            val sec = (t * 4f).toInt() % 60
+            for (i in 0 until 60) {
+                val a = i * tp / 60 - PI.toFloat() / 2
+                val big = i % 5 == 0
+                val on = i == sec
+                val r1 = r + 8; val r2 = r + (if (big) 26 else 18) + (if (on) 8 else 0)
+                p.line(x + cos(a) * r1, y + sin(a) * r1, x + cos(a) * r2, y + sin(a) * r2,
+                    if (on) lensCol(env, 0f) else Col.alpha(Col.WHITE, if (big) 0.7f else 0.35f), if (big) 5f else 3f)
+            }
+        }
+        else -> {
+            for (i in 0 until 36) p.arc(x, y, r + 10, i * 10f + t * 100, 10.5f, hsv((i / 36f + t * 0.2f) % 1f), 9f)
+            for (i in 0 until 36) p.arc(x, y, r + 26, -i * 10f - t * 140, 10.5f, hsv((i / 36f - t * 0.2f + 0.5f) % 1f), 9f)
+        }
+    }
+}
 
 val CONTROL_MODES = listOf("Butonlar (kendiliğinden gizlenir)", "Butonlar hep görünsün", "Yalnızca kaydırma")
 
@@ -106,11 +240,12 @@ fun drawLenses(p: Painter, env: Env, style: Int) {
                     p.line(x + cos(a) * (r + 6), y + sin(a) * (r + 6), x + cos(a) * (r + 8 + v * 34), y + sin(a) * (r + 8 + v * 34), hsv(i / 32f), 7f)
                 }
             }
-            else -> for (i in 0 until 14) {
+            10 -> for (i in 0 until 14) {
                 val k = (t * 1.3f + noise(i, n)) % 1f
                 val a = noise(i, n + 3) * 2 * PI.toFloat()
                 p.circle(x + cos(a) * (r + 6 + k * 36), y + sin(a) * (r + 6 + k * 36), 6 * (1 - k) + 1, Col.alpha(Col.YELLOW, 1 - k))
             }
+            else -> drawLensExtra(p, env, style, x, y, r, n, t)
         }
     }
 }
@@ -413,7 +548,8 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
         lensStyle = style
         val covered = !menu && fullScreen(env, current)
         if (menu) { animating = false; drawMenu(p, env) } else drawPages(p, env)
-        if (!covered) drawLenses(p, env, style)
+        val lensMode = env.getInt("lens.tam", 0)
+        if (when (lensMode) { 1 -> true; 2 -> covered; else -> !covered }) drawLenses(p, env, style)
 
         if (chargeUntil > 0) {
             chargeOverlay.vw = Panel.W; chargeOverlay.vh = Panel.H
