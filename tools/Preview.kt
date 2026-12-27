@@ -22,6 +22,15 @@ class AwtPainter(private var g: Graphics2D) : Painter {
     override fun font(style: Int) { this.style = style }
     override fun media(key: String, x: Float, y: Float, w: Float, h: Float, crop: Boolean): Boolean {
         val n = key.substringAfter(':').toInt()
+        if (key.startsWith("art:")) {
+            val im = ImageIO.read(File("app/src/main/assets/muzik/m%02d.jpg".format(n)))
+            val sc = maxOf(w / im.width, h / im.height)
+            val sw = (w / sc).toInt(); val sh = (h / sc).toInt()
+            val o = g.clip; g.clip(Rectangle2D.Float(x, y, w, h))
+            g.drawImage(im, x.toInt(), y.toInt(), (x + w).toInt(), (y + h).toInt(), (im.width - sw) / 2, (im.height - sh) / 2, (im.width + sw) / 2, (im.height + sh) / 2, null)
+            g.clip = o
+            return true
+        }
         c(hsv(n * 0.17f, 0.6f, 0.7f)); g.fill(Rectangle2D.Float(x, y, w, h))
         c(hsv(n * 0.17f + 0.5f, 0.5f, 0.9f)); g.fill(Ellipse2D.Float(x + w / 4, y + h / 4, w / 2, h / 2))
         return true

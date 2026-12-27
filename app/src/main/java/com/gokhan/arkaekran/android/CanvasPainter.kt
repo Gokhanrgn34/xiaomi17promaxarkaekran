@@ -179,7 +179,28 @@ class CanvasPainter(private val context: Context) : Painter {
         return true
     }
 
+    private val arts = LruCache<String, Bitmap>(5)
+    private val artSrc = android.graphics.Rect()
+    private fun art(key: String, x: Float, y: Float, w: Float, h: Float): Boolean {
+        val n = key.substringAfter(':').toIntOrNull() ?: return false
+        val small = w < 400
+        val ck = "$n$small"
+        val bmp = arts.get(ck) ?: runCatching {
+            context.assets.open("muzik/m%02d.jpg".format(n)).use {
+                val o = android.graphics.BitmapFactory.Options().apply { inSampleSize = if (small) 4 else 1 }
+                android.graphics.BitmapFactory.decodeStream(it, null, o)
+            }
+        }.getOrNull()?.also { arts.put(ck, it) } ?: return false
+        val scale = maxOf(w / bmp.width, h / bmp.height)
+        val sw = w / scale; val sh = h / scale
+        artSrc.set(((bmp.width - sw) / 2).toInt(), ((bmp.height - sh) / 2).toInt(), ((bmp.width + sw) / 2).toInt(), ((bmp.height + sh) / 2).toInt())
+        box.set(x, y, x + w, y + h)
+        canvas.drawBitmap(bmp, artSrc, box, paint)
+        return true
+    }
+
     override fun media(key: String, x: Float, y: Float, w: Float, h: Float, crop: Boolean): Boolean {
+        if (key.startsWith("art:")) return art(key, x, y, w, h)
         val small = w < 300
         val cacheKey = Library.name(context, key) + if (small) "#k" else ""
         val drawable = drawables.get(cacheKey) ?: runCatching {
