@@ -184,6 +184,11 @@ class MainActivity : Activity() {
         simulator()
         column.button("▶  Arka ekrana gönder", env.accent) {
             if (!Rear.ready()) askShizuku() else {
+                // Benzetimde şu an görünen sayfa arka ekrana gitsin.
+                simulation?.page?.let { shown ->
+                    env.put("sayfa", shown.id)
+                    app.deck.find(shown.id)?.let { app.deck.open(it, env) }
+                }
                 KeeperService.start(this)
                 if (env.getInt("ekran.gecikme", 0) > 0) toast("${env.getInt("ekran.gecikme", 0)} saniye sonra açılacak")
             }
@@ -222,7 +227,9 @@ class MainActivity : Activity() {
         column.title("Kameraların çevresi", 17f)
         column.multi("Kamera süsü", "lens.sus", LENS_STYLES, 0) { i -> Pair(com.gokhan.arkaekran.core.LensPreview(i), emptyMap()) }
         column.choice("Süs ne zaman görünsün", "lens.tam", 0, com.gokhan.arkaekran.core.LENS_MODES)
-        column.choice("Süs rengi (yeni süslerde)", "lens.renk", 0, com.gokhan.arkaekran.core.LENS_COLORS)
+        column.choice("Üst kamera rengi", "lens.c1", 0, com.gokhan.arkaekran.core.LENS_COLORS)
+        column.choice("Alt kamera rengi", "lens.c2", 0, listOf("Üsttekiyle aynı") + com.gokhan.arkaekran.core.LENS_COLORS)
+        column.choice("Kameraların zamanlaması", "lens.zaman", 0, com.gokhan.arkaekran.core.LENS_TIMING)
         column.slider("Merceklerin yatay yeri", "lens.x", 148, 60, 240, "")
         column.slider("Üst mercek yüksekliği", "lens.y1", 160, 60, 280, "")
         column.slider("Alt mercek yüksekliği", "lens.y2", 436, 300, 540, "")
@@ -711,7 +718,7 @@ class MainActivity : Activity() {
     }
 
     /** Tek seçim, ya da işaretlenenleri sırayla / rastgele oynatma. */
-    private val thumbCache = android.util.LruCache<String, android.graphics.Bitmap>(200)
+    private val thumbCache = android.util.LruCache<String, android.graphics.Bitmap>(340)
 
     /** Seçeneğin küçük canlı önizlemesi; gerçek ayarlara dokunmaz. */
     private fun thumbnail(id: String, factory: () -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>): android.graphics.Bitmap {

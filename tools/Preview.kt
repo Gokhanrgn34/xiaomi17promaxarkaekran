@@ -174,6 +174,9 @@ fun main(args: Array<String>) {
     for (th in 0..3) for (i in 0..6) { led.prefs["hava.tema"] = "$th"; led.prefs["hava.onizle"] = "$i"; frames("hava") }
     led.prefs["hava.tema"] = "0"
     for (i in LENS_STYLES.indices) { led.prefs["lens.sus"] = "$i"; frames("dijital") }
+    for (c in 0..12) for (z in 0..3) { led.prefs["lens.c1"] = "$c"; led.prefs["lens.c2"] = "${(c * 5 + z) % 14}"; led.prefs["lens.zaman"] = "$z"
+        for (i in LENS_STYLES.indices step 23) { led.prefs["lens.sus"] = "$i"; frames("dijital") } }
+    led.prefs["lens.c1"] = "0"; led.prefs["lens.c2"] = "0"; led.prefs["lens.zaman"] = "0"; led.prefs["lens.sus"] = "0"
     for (tam in 0..1) for (side in 0..1) { led.prefs["tam"] = "$tam"; led.prefs["kamera.sag"] = "$side"; for (id in listOf("led", "isiklar", "hava", "sarj", "slayt", "matrix", "fener")) frames(id) }
     led.prefs["tam"] = "1"; led.prefs["kamera.sag"] = "0"
     // Seçim: sırayla ve rastgele yalnızca işaretlenenlerden seçer.
@@ -312,6 +315,22 @@ fun main(args: Array<String>) {
     shot("launcher", mapOf("launcher.yon" to "1"), 100)
     shot("bildirim", mapOf(), 100)
     shot("tetris", mapOf(), 100)
+    run {
+        val names = listOf("Uçak · her kameranın etrafında", "Roket · her kameranın etrafında", "UFO · her kameranın etrafında", "Kuş · iki kamerayı dolaşır",
+            "Tren · iki kamerayı dolaşır", "Yılan · iki kamerayı dolaşır", "Kelebek · iki kamerayı dolaşır", "Balon" , "Ateş · Pist kovalamaca", "Neon · Yağmur", "Okyanus · Pinpon topu",
+            "Mor rüya · Köprü yıldırımı", "Altın · Nefes alma", "Gün batımı · Dans", "Buz · Hızlı dönüş", "Şeker · Flaş")
+        val picks = names.mapNotNull { n -> LENS_STYLES.indexOfFirst { it.contains(n.substringBefore(" ·")) && (n.contains("·").not() || it == n) }.takeIf { it >= 0 } }
+        val sheet = BufferedImage(4 * 488, 4 * 298, BufferedImage.TYPE_INT_RGB)
+        val sg = sheet.createGraphics()
+        for ((k, idx) in picks.withIndex()) {
+            demo.prefs["lens.sus"] = "$idx"
+            val lp = LensPreview(idx)
+            demo.clock += 1700
+            val img = render { lp.draw(it, demo) }
+            sg.drawImage(img.getScaledInstance(488, 298, java.awt.Image.SCALE_SMOOTH), (k % 4) * 488, (k / 4) * 298, null)
+        }
+        sg.dispose(); ImageIO.write(sheet, "png", File("/tmp/claude-0/lens.png"))
+    }
     shot("dijital", mapOf("lens.sus" to "3"), 100)
     shot("analog", mapOf("lens.sus" to "4"), 100)
     shot("qr", mapOf("lens.sus" to "0", "qr.instagram" to "ornek"), 100)
