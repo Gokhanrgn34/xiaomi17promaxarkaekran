@@ -25,6 +25,8 @@ interface Painter {
     fun icon(key: String, x: Float, y: Float, size: Float): Boolean = false
     /** Resim veya GIF ("u:3" kullanıcı medyası, "g:3" galeri). [crop] alanı doldurur. */
     fun media(key: String, x: Float, y: Float, w: Float, h: Float, crop: Boolean = true): Boolean = false
+    /** Paketli "art:N" görselini ızgara bozulmasıyla çizer; [verts] (cols+1)*(rows+1) köşenin hedef x,y konumlarıdır (görselin tamamı). */
+    fun warp(key: String, cols: Int, rows: Int, verts: FloatArray): Boolean = false
     /** Videoyu verilen alanda oynatır (platform ayrı katmanda gösterir). */
     fun video(key: String, x: Float, y: Float, w: Float, h: Float): Boolean = false
 }

@@ -35,6 +35,36 @@ class AwtPainter(private var g: Graphics2D) : Painter {
         c(hsv(n * 0.17f + 0.5f, 0.5f, 0.9f)); g.fill(Ellipse2D.Float(x + w / 4, y + h / 4, w / 2, h / 2))
         return true
     }
+    override fun warp(key: String, cols: Int, rows: Int, verts: FloatArray): Boolean {
+        val n = key.substringAfter(':').toInt()
+        val im = ImageIO.read(File("app/src/main/assets/muzik/m%02d.jpg".format(n)))
+        fun vx(i: Int, j: Int) = verts[(j * (cols + 1) + i) * 2].toDouble()
+        fun vy(i: Int, j: Int) = verts[(j * (cols + 1) + i) * 2 + 1].toDouble()
+        fun tri(sx: DoubleArray, sy: DoubleArray, dx: DoubleArray, dy: DoubleArray) {
+            val det = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0])
+            if (Math.abs(det) < 1e-9) return
+            val a = ((dx[1] - dx[0]) * (sy[2] - sy[0]) - (dx[2] - dx[0]) * (sy[1] - sy[0])) / det
+            val cc = ((dx[2] - dx[0]) * (sx[1] - sx[0]) - (dx[1] - dx[0]) * (sx[2] - sx[0])) / det
+            val b = ((dy[1] - dy[0]) * (sy[2] - sy[0]) - (dy[2] - dy[0]) * (sy[1] - sy[0])) / det
+            val d = ((dy[2] - dy[0]) * (sx[1] - sx[0]) - (dy[1] - dy[0]) * (sx[2] - sx[0])) / det
+            val e = dx[0] - a * sx[0] - cc * sy[0]
+            val f = dy[0] - b * sx[0] - d * sy[0]
+            val old = g.clip; val ot = g.transform
+            val path = java.awt.geom.Path2D.Double()
+            path.moveTo(dx[0], dy[0]); path.lineTo(dx[1], dy[1]); path.lineTo(dx[2], dy[2]); path.closePath()
+            g.clip(path)
+            g.transform(java.awt.geom.AffineTransform(a, b, cc, d, e, f))
+            g.drawImage(im, 0, 0, null)
+            g.transform = ot; g.clip = old
+        }
+        for (j in 0 until rows) for (i in 0 until cols) {
+            val s0x = im.width.toDouble() * i / cols; val s1x = im.width.toDouble() * (i + 1) / cols
+            val s0y = im.height.toDouble() * j / rows; val s1y = im.height.toDouble() * (j + 1) / rows
+            tri(doubleArrayOf(s0x, s1x, s0x), doubleArrayOf(s0y, s0y, s1y), doubleArrayOf(vx(i, j), vx(i + 1, j), vx(i, j + 1)), doubleArrayOf(vy(i, j), vy(i + 1, j), vy(i, j + 1)))
+            tri(doubleArrayOf(s1x, s1x, s0x), doubleArrayOf(s0y, s1y, s1y), doubleArrayOf(vx(i + 1, j), vx(i + 1, j + 1), vx(i, j + 1)), doubleArrayOf(vy(i + 1, j), vy(i + 1, j + 1), vy(i, j + 1)))
+        }
+        return true
+    }
     private fun c(color: Int) { g.color = Color(color, true) }
     private fun st(w: Float) { g.stroke = BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND) }
     override fun rect(x: Float, y: Float, w: Float, h: Float, color: Int, radius: Float, stroke: Float) {

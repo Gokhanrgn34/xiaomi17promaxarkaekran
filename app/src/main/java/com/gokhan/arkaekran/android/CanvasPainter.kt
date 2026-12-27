@@ -199,6 +199,15 @@ class CanvasPainter(private val context: Context) : Painter {
         return true
     }
 
+    override fun warp(key: String, cols: Int, rows: Int, verts: FloatArray): Boolean {
+        val n = key.substringAfter(':').toIntOrNull() ?: return false
+        val bmp = arts.get("${n}false") ?: runCatching {
+            context.assets.open("muzik/m%02d.jpg".format(n)).use { android.graphics.BitmapFactory.decodeStream(it) }
+        }.getOrNull()?.also { arts.put("${n}false", it) } ?: return false
+        canvas.drawBitmapMesh(bmp, cols, rows, verts, 0, null, 0, paint)
+        return true
+    }
+
     override fun media(key: String, x: Float, y: Float, w: Float, h: Float, crop: Boolean): Boolean {
         if (key.startsWith("art:")) return art(key, x, y, w, h)
         val small = w < 300
