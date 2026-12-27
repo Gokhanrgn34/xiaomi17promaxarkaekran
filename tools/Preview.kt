@@ -331,20 +331,6 @@ fun main(args: Array<String>) {
         }
         sg.dispose(); ImageIO.write(sheet, "png", File("/tmp/claude-0/lens.png"))
     }
-    run {
-        val sheet = BufferedImage(4 * 488, 3 * 298, BufferedImage.TYPE_INT_RGB)
-        val sg = sheet.createGraphics()
-        for (k in 0 until 12) {
-            demo.prefs["xs.stil"] = "${k % 4}"; demo.prefs["xs.renk"] = "${if (k < 4) 0 else if (k < 8) (k * 3) % 10 else (k * 7) % 10}"
-            demo.prefs["xs.stil.mod"] = "0"; demo.prefs["xs.renk.mod"] = "0"
-            if (k == 1) demo.prefs["xs.renk"] = "1"
-            val gc = GlassClock(); gc.vw = 976f; gc.vh = 596f
-            demo.clock += 1300
-            val img = render { gc.draw(it, demo) }
-            sg.drawImage(img.getScaledInstance(488, 298, java.awt.Image.SCALE_SMOOTH), (k % 4) * 488, (k / 4) * 298, null)
-        }
-        sg.dispose(); ImageIO.write(sheet, "png", File("/tmp/claude-0/cam.png"))
-    }
     shot("dijital", mapOf("lens.sus" to "3"), 100)
     shot("analog", mapOf("lens.sus" to "4"), 100)
     shot("qr", mapOf("lens.sus" to "0", "qr.instagram" to "ornek"), 100)
