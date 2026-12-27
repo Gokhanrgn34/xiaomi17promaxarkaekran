@@ -187,7 +187,7 @@ class MusicShow : Page("ekolayzer", "Müzik Işık Gösterisi", "Canlı") {
                     }
                 }
             }
-            else -> drawMoreMusic(p, env, style, vw, vh, inset, smooth, peaks, bass, t)
+            else -> if (style >= BASE_STYLES.size) drawMusicArt(p, env, style - BASE_STYLES.size, vw, vh, inset, smooth, peaks, bass, t) else drawMoreMusic(p, env, style, vw, vh, inset, smooth, peaks, bass, t)
         }
         val m = env.media()
         if (m != null && env.getInt("muzik.bilgi", 1) == 1) {
@@ -198,13 +198,14 @@ class MusicShow : Page("ekolayzer", "Müzik Işık Gösterisi", "Canlı") {
     }
 
     companion object {
-        val STYLES = listOf("Çubuklar", "Ayna", "Çember", "LED ekolayzer", "Kamera ışıkları", "Dalga", "Parçacık patlaması", "Disko",
+        val BASE_STYLES = listOf("Çubuklar", "Ayna", "Çember", "LED ekolayzer", "Kamera ışıkları", "Dalga", "Parçacık patlaması", "Disko",
             "Çubuklar ve dalgalar", "Ambiyans", "Pil", "Simya", "Tünel", "Dikenler", "Kaleydoskop", "Osiloskop", "Yağan çubuklar",
             "Spiral galaksi", "Kalp atışı", "Piyano", "Ateş", "Su halkaları", "Dişliler", "Yıldız patlaması", "Izgara yüzey", "Çift halka", "Kar taneleri",
             "Elmaslar", "Dijital yağmur", "Sinüs telleri", "Nabız ızgarası", "Işık hızı", "Yatay çubuklar", "Dalgalanan blob", "Zikzak şimşek",
             "Örümcek ağı", "Neon üçgenler", "Ayna çubuklar", "Konfeti", "Güneş doğuşu", "Gökkuşağı şeritleri", "Lazerler", "Kamera gözleri",
             "Hücreler", "Sonsuzluk", "Yelpaze", "Aurora", "Piksel patlaması", "Nota yağmuru", "Dairesel spektrum",
             "Parlayan halka", "Yansımalı neon", "Plazma ağı", "Şehir silüeti", "3B dalga yüzeyi", "Kristal küre", "Parçacık akışı", "Gezegen", "Stereo dalga", "Kuantum")
+        val STYLES = BASE_STYLES + MUSIC_ART
     }
 }
 

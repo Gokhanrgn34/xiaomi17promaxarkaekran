@@ -344,9 +344,7 @@ fun main(args: Array<String>) {
     ImageIO.write(ledSheet, "png", File(out, "led-ornekler.png"))
 
     samples.clear()
-    for (m in listOf(50, 51, 52, 53, 54, 55, 56, 57, 58, 59)) shot("ekolayzer", mapOf("muzik.stil" to "$m"), 2500)
-    for (c in 28..33) shot("sarj", mapOf("sarj.stil" to "${34 + c}"), 2500)
-    for ((k, th) in listOf(4 to 0, 5 to 0, 6 to 0, 0 to 0, 4 to 1, 5 to 2, 1 to 3, 6 to 1)) shot("hava", mapOf("hava.onizle" to "$k", "hava.tema" to "$th"), 2600)
+    for (m in MUSIC_ART.indices) shot("ekolayzer", mapOf("muzik.stil" to "${MusicShow.BASE_STYLES.size + m}"), 2500)
     val newSheet = BufferedImage(4 * 400, 6 * 250, BufferedImage.TYPE_INT_RGB)
     val ng = newSheet.createGraphics()
     ng.color = Color(60, 60, 66); ng.fillRect(0, 0, newSheet.width, newSheet.height)
