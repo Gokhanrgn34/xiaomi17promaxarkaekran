@@ -243,16 +243,6 @@ class MainActivity : Activity() {
         column.toggle("Titreşim", "titresim", "1")
         column.title("OLED yanma önleyici", 17f)
         column.toggle("Görüntü dakikada bir birkaç piksel kaysın (ekranda iz kalmasını önler)", "oled.kaydir", "0")
-        column.title("Xiaomi tarzı saatler (cam kadran, kapsül, neon çerçeve)", 17f)
-        column.multi("Tasarım", "lux.stil", com.gokhan.arkaekran.core.LuxClock.STYLES, 0) { i ->
-            com.gokhan.arkaekran.core.LuxClock() to mapOf("lux.stil" to i.toString(), "lux.stil.mod" to "0")
-        }
-        column.multi("Renk", "lux.renk", com.gokhan.arkaekran.core.LuxClock.COLORS, 0) { i ->
-            com.gokhan.arkaekran.core.LuxClock() to mapOf("lux.renk" to i.toString(), "lux.renk.mod" to "0")
-        }
-        column.toggle("24 saat biçimi", "lux.24", "1")
-        column.title("Arka ekranda dokunursan renk, sola/sağa kaydırırsan tasarım değişir.", 13f)
-        column.button("Xiaomi tarzı saati arka ekranda göster") { run("sayfa:luxsaat") }
         column.title("Retro masa saati", 17f)
         column.multi("Görünüm (${com.gokhan.arkaekran.core.FlipClock.NAMES.size} seçenek)", "retro.tema", com.gokhan.arkaekran.core.FlipClock.NAMES, 0) { i ->
             com.gokhan.arkaekran.core.FlipClock() to mapOf("retro.tema" to i.toString(), "retro.tema.mod" to "0")
