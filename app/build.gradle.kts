@@ -7,6 +7,16 @@ android {
     namespace = "com.gokhan.arkaekran"
     compileSdk = 36
 
+    // Her derlemede aynı imza kullanılsın: CI'nin önbellekteki anahtarı (~/.android/debug.keystore) açıkça verilir.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     defaultConfig {
         applicationId = "com.gokhan.arkaekran"
         minSdk = 33
