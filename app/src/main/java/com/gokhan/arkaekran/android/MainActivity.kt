@@ -225,7 +225,7 @@ class MainActivity : Activity() {
         val colors = listOf("Turuncu", "Mavi", "Yeşil", "Mor", "Pembe", "Camgöbeği", "Sarı", "Beyaz")
         column.choice("Tema rengi", "renk", 0, colors)
         column.title("Kameraların çevresi", 17f)
-        column.multi("Kamera süsü", "lens.sus", LENS_STYLES, 0) { i -> Pair(com.gokhan.arkaekran.core.LensPreview(i), emptyMap()) }
+        column.multi("Kamera süsü", "lens.sus", LENS_STYLES, 0, groups = com.gokhan.arkaekran.core.LENS_GROUPS) { i -> Pair(com.gokhan.arkaekran.core.LensPreview(i), emptyMap()) }
         column.choice("Süs ne zaman görünsün", "lens.tam", 0, com.gokhan.arkaekran.core.LENS_MODES)
         column.choice("Üst kamera rengi", "lens.c1", 0, com.gokhan.arkaekran.core.LENS_COLORS)
         column.choice("Alt kamera rengi", "lens.c2", 0, listOf("Üsttekiyle aynı") + com.gokhan.arkaekran.core.LENS_COLORS)
@@ -435,7 +435,7 @@ class MainActivity : Activity() {
         column.button("Galeri izni") { ask(Manifest.permission.READ_MEDIA_IMAGES) }
         column.title("Müzik ışık gösterisi", 17f)
         column.button("Ses analizi izni (mikrofon izni olarak sorulur; kayıt yapılmaz)") { ask(Manifest.permission.RECORD_AUDIO) }
-        column.multi("Gösteri türü", "muzik.stil", MusicShow.STYLES, 0) { i -> MusicShow() to mapOf("muzik.stil" to i.toString(), "muzik.stil.mod" to "0") }
+        column.multi("Gösteri türü", "muzik.stil", MusicShow.STYLES, 0, groups = MusicShow.STYLES.indices.map { if (it < MusicShow.BASE_STYLES.size) "Işık gösterileri" else "Görsel animasyonları (senin resimlerin)" }) { i -> MusicShow() to mapOf("muzik.stil" to i.toString(), "muzik.stil.mod" to "0") }
         column.toggle("Parça adını göster", "muzik.bilgi", "1")
         column.toggle("Müzik çalınca ışık gösterisi kendiliğinden açılsın (bitince eski sayfaya dön)", "muzik.oto", "1")
         column.title("Hava durumu", 17f)
@@ -755,14 +755,63 @@ class MainActivity : Activity() {
         title: String, options: List<String>, multi: Boolean, checked: BooleanArray,
         factory: (Int) -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>,
         onPick: (Int) -> Unit, onOk: () -> Unit,
+        groups: List<String>? = null,
     ) {
         val list = android.widget.ListView(this)
         lateinit var dialog: AlertDialog
-        val adapter = object : android.widget.BaseAdapter() {
-            override fun getCount() = options.size
-            override fun getItem(position: Int) = options[position]
+        // Satırlar: >= 0 süs numarası, -1 genel başlık, <= -2 grup başlığı (-2 - grup sırası)
+        val rows = ArrayList<Int>()
+        val groupNames = ArrayList<String>()
+        val groupItems = ArrayList<List<Int>>()
+        if (groups != null) {
+            if (multi) rows.add(-1)
+            var last: String? = null
+            for (i in options.indices) {
+                val g = groups.getOrElse(i) { "" }
+                if (g != last) { groupNames.add(g); groupItems.add(ArrayList()); rows.add(-2 - (groupNames.size - 1)); last = g }
+                (groupItems.last() as ArrayList<Int>).add(i); rows.add(i)
+            }
+        } else { if (multi) rows.add(-1); for (i in options.indices) rows.add(i) }
+        lateinit var adapter: android.widget.BaseAdapter
+        fun headerButton(text: String, action: () -> Unit) = Button(this).apply {
+            this.text = text; textSize = 12f; isAllCaps = false
+            setPadding(dp(8), 0, dp(8), 0); minHeight = 0; minimumHeight = dp(34)
+            setOnClickListener { action(); adapter.notifyDataSetChanged() }
+        }
+        adapter = object : android.widget.BaseAdapter() {
+            override fun getCount() = rows.size
+            override fun getItem(position: Int) = rows[position]
             override fun getItemId(position: Int) = position.toLong()
-            override fun getView(position: Int, convertView: android.view.View?, parent: android.view.ViewGroup?): android.view.View {
+            override fun getView(pos: Int, convertView: android.view.View?, parent: android.view.ViewGroup?): android.view.View {
+                val code = rows[pos]
+                if (code < 0) {
+                    val head = LinearLayout(this@MainActivity)
+                    head.orientation = LinearLayout.HORIZONTAL
+                    head.gravity = android.view.Gravity.CENTER_VERTICAL
+                    head.setPadding(dp(10), dp(8), dp(10), dp(4))
+                    head.setBackgroundColor(if (code == -1) 0xFF2C2C2E.toInt() else 0xFF1C1C1E.toInt())
+                    val label = android.widget.TextView(this@MainActivity)
+                    label.textSize = if (code == -1) 14f else 15f
+                    label.setTypeface(null, android.graphics.Typeface.BOLD)
+                    label.setTextColor(if (code == -1) 0xFFF5F5F7.toInt() else 0xFFFF9F0A.toInt())
+                    if (code == -1) {
+                        label.text = "Hepsi"
+                        head.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                        head.addView(headerButton("Tümünü seç") { checked.fill(true) })
+                        head.addView(headerButton("Seçimi kaldır") { checked.fill(false) })
+                    } else {
+                        val g = -2 - code
+                        val items = groupItems[g]
+                        label.text = if (multi) "${groupNames[g]}  (${items.count { checked[it] }}/${items.size})" else "${groupNames[g]}  (${items.size})"
+                        head.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                        if (multi) {
+                            head.addView(headerButton("Tümü") { items.forEach { checked[it] = true } })
+                            head.addView(headerButton("Hiçbiri") { items.forEach { checked[it] = false } })
+                        }
+                    }
+                    return head
+                }
+                val position = code
                 val row = LinearLayout(this@MainActivity)
                 row.orientation = LinearLayout.HORIZONTAL
                 row.gravity = android.view.Gravity.CENTER_VERTICAL
@@ -787,7 +836,9 @@ class MainActivity : Activity() {
             }
         }
         list.adapter = adapter
-        list.setOnItemClickListener { _, _, i, _ ->
+        list.setOnItemClickListener { _, _, pos, _ ->
+            val i = rows[pos]
+            if (i < 0) return@setOnItemClickListener
             if (multi) { checked[i] = !checked[i]; adapter.notifyDataSetChanged() }
             else { onPick(i); dialog.dismiss() }
         }
@@ -797,7 +848,7 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
-    private fun LinearLayout.multi(label: String, key: String, options: List<String>, def: Int, thumb: ((Int) -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>)? = null) {
+    private fun LinearLayout.multi(label: String, key: String, options: List<String>, def: Int, groups: List<String>? = null, thumb: ((Int) -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>)? = null) {
         lateinit var button: Button
         fun update() {
             button.text = "$label:  " + when (env.getInt("$key.mod", 0)) {
@@ -811,7 +862,7 @@ class MainActivity : Activity() {
                 .setItems(arrayOf("Tek bir tane seç", "İşaretlediklerimi sırayla oynat", "İşaretlediklerimi rastgele oynat")) { _, mode ->
                     if (mode == 0) {
                         if (thumb != null) {
-                            previewDialog(label, options, false, BooleanArray(options.size), thumb, { i -> env.putInt("$key.mod", 0); env.putInt(key, i); update() }, {})
+                            previewDialog(label, options, false, BooleanArray(options.size), thumb, { i -> env.putInt("$key.mod", 0); env.putInt(key, i); update() }, {}, groups)
                         } else AlertDialog.Builder(context).setTitle(label).setItems(options.toTypedArray()) { _, i ->
                             env.putInt("$key.mod", 0); env.putInt(key, i); update()
                         }.show()
@@ -822,7 +873,7 @@ class MainActivity : Activity() {
                             env.put("$key.sec", checked.indices.filter { checked[it] }.joinToString(","))
                             env.putInt("$key.mod", mode)
                             update()
-                        })
+                        }, groups)
                     } else {
                         val marked = set("$key.sec")
                         val checked = BooleanArray(options.size) { marked.isEmpty() || it.toString() in marked }

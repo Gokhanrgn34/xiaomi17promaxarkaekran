@@ -369,10 +369,10 @@ fun main(args: Array<String>) {
     shot("bildirim", mapOf(), 100)
     shot("tetris", mapOf(), 100)
     run {
-        val names = listOf("Uçak · her kameranın etrafında", "Roket · her kameranın etrafında", "UFO · her kameranın etrafında", "Kuş · iki kamerayı dolaşır",
-            "Tren · iki kamerayı dolaşır", "Yılan · iki kamerayı dolaşır", "Kelebek · iki kamerayı dolaşır", "Balon" , "Ateş · Pist kovalamaca", "Neon · Yağmur", "Okyanus · Pinpon topu",
-            "Mor rüya · Köprü yıldırımı", "Altın · Nefes alma", "Gün batımı · Dans", "Buz · Hızlı dönüş", "Şeker · Flaş")
-        val picks = names.mapNotNull { n -> LENS_STYLES.indexOfFirst { it.contains(n.substringBefore(" ·")) && (n.contains("·").not() || it == n) }.takeIf { it >= 0 } }
+        val picks = ArrayList<Int>()
+        for (fam in listOf("Parlayan halka (RGB)", "Neon tüp (RGB)", "Nefes alan halka (RGB)", "Flaş (RGB)")) for (pal in listOf("RGB", "Kırmızı", "Turkuaz-Pembe", "Gökkuşağı"))
+            picks.add(LENS_STYLES.indexOf("$pal · $fam"))
+        check(picks.all { it >= 0 } && LENS_STYLES.size == 400 && LENS_GROUPS.size == 400, "yeni süsler listede")
         val sheet = BufferedImage(4 * 488, 4 * 298, BufferedImage.TYPE_INT_RGB)
         val sg = sheet.createGraphics()
         for ((k, idx) in picks.withIndex()) {

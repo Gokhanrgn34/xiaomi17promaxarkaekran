@@ -417,20 +417,92 @@ private val LENS_OLD = listOf("Yok", "Halka", "Nabız", "Gökkuşağı", "Gözle
     "Polis ışığı", "Neon tüp", "Ateş halkası", "Yıldız parıltısı", "Elektrik", "Çift yönlü kovalamaca", "Kalp atışı",
     "Disko", "Dalgalı halka", "Dolan halka", "Tik tak çizgileri", "Çift katman RGB")
 
-private fun buildLensList(): Pair<IntArray, List<String>> {
-    val ids = ArrayList<Int>(); val names = ArrayList<String>()
-    for (i in LENS_OLD.indices) if (i != 17 && i != 26) { ids.add(i); names.add(LENS_OLD[i]) }
-    for (f in LENS_GEN_FAMS.indices) if (f != 4) for (pi in 0 until 10) { ids.add(30 + f * 10 + pi); names.add("${LENS_PAL_NAMES[pi]} · ${LENS_GEN_FAMS[f]}") }
-    for (f in LENS_NEW_FAMS.indices) for (pi in 0 until 10) { ids.add(130 + f * 10 + pi); names.add("${LENS_PAL_NAMES[pi]} · ${LENS_NEW_FAMS[f]}") }
-    for (k in LENS_VEHICLES.indices) { ids.add(180 + k); names.add("${LENS_VEHICLES[k]} · her kameranın etrafında") }
-    for (k in LENS_VEHICLES.indices) { ids.add(196 + k); names.add("${LENS_VEHICLES[k]} · iki kamerayı dolaşır") }
-    for (f in LENS_OUTER_FAMS.indices) for (pi in 0 until 10) { ids.add(212 + f * 10 + pi); names.add("${LENS_PAL_NAMES[pi]} · ${LENS_OUTER_FAMS[f]}") }
-    return Pair(ids.toIntArray(), names)
+private val RGB_PALS: List<Pair<String, IntArray>> = run {
+    fun mono(c: Long) = intArrayOf(c.toInt(), blend(c.toInt(), 0xFFFFFFFF.toInt(), 0.45f), c.toInt())
+    fun duo(a: Long, b: Long) = intArrayOf(a.toInt(), b.toInt())
+    listOf(
+        "RGB" to intArrayOf(0xFFFF1E1E.toInt(), 0xFF1EFF3C.toInt(), 0xFF2864FF.toInt()),
+        "Kırmızı" to mono(0xFFFF2A2A), "Turuncu" to mono(0xFFFF8A1E), "Sarı" to mono(0xFFFFE01E), "Limon" to mono(0xFFC8FF1E),
+        "Yeşil" to mono(0xFF1EFF4A), "Zümrüt" to mono(0xFF1EE69A), "Turkuaz" to mono(0xFF1EF0E0), "Camgöbeği" to mono(0xFF1EC8FF),
+        "Gök mavisi" to mono(0xFF4AA8FF), "Mavi" to mono(0xFF2A5CFF), "Lacivert" to mono(0xFF3A3AFF), "İndigo" to mono(0xFF6A3AFF),
+        "Mor" to mono(0xFFA03AFF), "Eflatun" to mono(0xFFD06AFF), "Pembe" to mono(0xFFFF4AC8), "Gül" to mono(0xFFFF4A7A),
+        "Beyaz" to mono(0xFFFFFFFF), "Kırmızı-Mavi" to duo(0xFFFF2A2A, 0xFF2A5CFF), "Yeşil-Mor" to duo(0xFF1EFF4A, 0xFFA03AFF),
+        "Sarı-Pembe" to duo(0xFFFFE01E, 0xFFFF4AC8), "Turkuaz-Pembe" to duo(0xFF1EF0E0, 0xFFFF4AC8), "Turuncu-Mor" to duo(0xFFFF8A1E, 0xFFA03AFF),
+        "Gökkuşağı" to intArrayOf(0xFFFF3B30.toInt(), 0xFFFFD60A.toInt(), 0xFF32D74B.toInt(), 0xFF0A84FF.toInt(), 0xFFBF5AF2.toInt()),
+        "Beyaz-Mavi" to duo(0xFFFFFFFF, 0xFF2A8CFF),
+    )
+}
+private val RGB_FAMS = listOf("Parlayan halka (RGB)", "Neon tüp (RGB)", "Nefes alan halka (RGB)", "Flaş (RGB)")
+
+private fun drawRgbRing(p: Painter, env: Env, style: Int, x: Float, y: Float, r: Float, n: Int, t: Float, dir: Float) {
+    val g = style - 312
+    val fam = g / 25; val pi = g % 25
+    val pal = palette(env, n, RGB_PALS[pi].second)
+    val R = r + 14f
+    when (fam) {
+        0 -> {
+            val seg = 72
+            for (i in 0 until seg) {
+                val c = palCol(pal, i / seg.toFloat() + t * 0.15f * dir)
+                val a = i * 360f / seg
+                p.arc(x, y, R, a, 360f / seg + 0.8f, Col.alpha(c, 0.13f), 34f)
+                p.arc(x, y, R, a, 360f / seg + 0.8f, Col.alpha(c, 0.3f), 20f)
+                p.arc(x, y, R, a, 360f / seg + 0.8f, c, 9f)
+            }
+            p.circle(x, y, R, Col.alpha(Col.WHITE, 0.55f), 2.5f)
+        }
+        1 -> {
+            val segs = 6; val span = 360f / segs
+            val flick = if (noise((t * 9f).toInt(), n + pi) > 0.9f) 0.35f else 1f
+            for (i in 0 until segs) {
+                val a0 = i * span + 6f + t * 8f * dir
+                val c = palCol(pal, i / segs.toFloat() + t * 0.05f)
+                p.arc(x, y, R, a0, span - 14f, Col.alpha(0xFF2A2A30.toInt(), 0.9f), 17f)
+                p.arc(x, y, R, a0, span - 14f, Col.alpha(c, 0.22f * flick), 32f)
+                p.arc(x, y, R, a0, span - 14f, Col.alpha(c, 0.9f * flick), 11f)
+                p.arc(x, y, R, a0, span - 14f, Col.alpha(Col.WHITE, 0.85f * flick), 3.5f)
+            }
+        }
+        2 -> {
+            val k = 0.5f + 0.5f * sin(t * 1.8f + n * 0.8f)
+            val c = palCol(pal, t * 0.08f)
+            val rr = R - 6f + k * 14f
+            p.circle(x, y, r, Col.alpha(c, 0.06f + 0.2f * k))
+            for (w in 4 downTo 1) p.circle(x, y, rr, Col.alpha(c, 0.07f * (5 - w) * (0.5f + k)), 7f * w + 8f * k)
+            p.circle(x, y, rr, c, 5f + 6f * k)
+            p.circle(x, y, rr, Col.alpha(Col.WHITE, 0.7f), 2f)
+        }
+        3 -> {
+            val rate = 1.1f
+            val ph = (t * rate + n * 0.25f) % 1f
+            val idx = (t * rate + n * 0.25f).toInt()
+            val c = palCol(pal, idx * 0.27f)
+            val a = kotlin.math.exp(-ph * 4.5f)
+            p.circle(x, y, R, Col.alpha(c, 0.14f), 6f)
+            for (w in 3 downTo 1) p.circle(x, y, R + ph * 26f, Col.alpha(c, a * 0.18f * (4 - w)), 12f * w + 8f)
+            p.circle(x, y, R, Col.alpha(c, 0.25f + 0.75f * a), 10f)
+            p.circle(x, y, R, Col.alpha(Col.WHITE, a), 3.5f)
+        }
+    }
+}
+
+private fun buildLensList(): Triple<IntArray, List<String>, List<String>> {
+    val ids = ArrayList<Int>(); val names = ArrayList<String>(); val groups = ArrayList<String>()
+    for (i in LENS_OLD.indices) if (i != 17 && i != 26) { ids.add(i); names.add(LENS_OLD[i]); groups.add("Klasik") }
+    for (f in LENS_GEN_FAMS.indices) if (f != 4) for (pi in 0 until 10) { ids.add(30 + f * 10 + pi); names.add("${LENS_PAL_NAMES[pi]} · ${LENS_GEN_FAMS[f]}"); groups.add(LENS_GEN_FAMS[f]) }
+    for (f in LENS_NEW_FAMS.indices) for (pi in 0 until 10) { ids.add(130 + f * 10 + pi); names.add("${LENS_PAL_NAMES[pi]} · ${LENS_NEW_FAMS[f]}"); groups.add(LENS_NEW_FAMS[f]) }
+    for (k in LENS_VEHICLES.indices) { ids.add(180 + k); names.add("${LENS_VEHICLES[k]} · her kameranın etrafında"); groups.add("Araçlar · her kameranın etrafında") }
+    for (k in LENS_VEHICLES.indices) { ids.add(196 + k); names.add("${LENS_VEHICLES[k]} · iki kamerayı dolaşır"); groups.add("Araçlar · iki kamerayı dolaşır") }
+    for (f in LENS_OUTER_FAMS.indices) for (pi in 0 until 10) { ids.add(212 + f * 10 + pi); names.add("${LENS_PAL_NAMES[pi]} · ${LENS_OUTER_FAMS[f]}"); groups.add("${LENS_OUTER_FAMS[f]} (iki kamera birlikte)") }
+    for (f in RGB_FAMS.indices) for (pi in RGB_PALS.indices) { ids.add(312 + f * 25 + pi); names.add("${RGB_PALS[pi].first} · ${RGB_FAMS[f]}"); groups.add(RGB_FAMS[f]) }
+    return Triple(ids.toIntArray(), names, groups)
 }
 private val LENS_LIST = buildLensList()
 /** Listedeki sıra -> süsün iç numarası. */
 val LENS_IDS: IntArray get() = LENS_LIST.first
 val LENS_STYLES: List<String> get() = LENS_LIST.second
+/** Listedeki her süsün ait olduğu grup (ayar ekranında başlık olarak gösterilir). */
+val LENS_GROUPS: List<String> get() = LENS_LIST.third
 
 private fun dot(p: Painter, x: Float, y: Float, r: Float, a: Float, rad: Float, color: Int, size: Float) =
     p.circle(x + cos(a) * rad, y + sin(a) * rad, size, color)
@@ -638,7 +710,7 @@ fun drawLenses(p: Painter, env: Env, position: Int) {
     val (x, y1, y2) = Panel.lenses(env)
     val r = Panel.lensRadius(env)
     val t0 = env.uptime() / 1000f
-    if (style >= 196) { drawPanelLevel(p, env, style, x, y1, y2, r, t0); return }
+    if (style in 196..311) { drawPanelLevel(p, env, style, x, y1, y2, r, t0); return }
     for ((n, y) in floatArrayOf(y1, y2).withIndex()) {
         val (t, dir) = lensTime(env, n, t0)
         when (style) {
@@ -688,6 +760,7 @@ fun drawLenses(p: Painter, env: Env, position: Int) {
                 val a0 = t * 0.9f * dir + n * 1.0f
                 drawVehicle(p, env, n, style - 180, { back -> val a = a0 - dir * back / rr; floatArrayOf(x + cos(a) * rr, y + sin(a) * rr, a + dir * HALF_PI) }, t)
             }
+            in 312..411 -> drawRgbRing(p, env, style, x, y, r, n, t, dir)
             in 130..179 -> drawGen2(p, env, style, x, y, r, n, t, dir)
             else -> drawLensExtra(p, env, style, x, y, r, n, t, dir)
         }
