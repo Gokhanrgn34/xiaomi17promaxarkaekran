@@ -259,6 +259,20 @@ fun main(args: Array<String>) {
         led.ringing = null
     }
     run {
+        val pg = KediKopekPage(); pg.vw = 976f; pg.vh = 596f; pg.inset = 296f
+        val sheet = BufferedImage(680 * 3, 596 * 3, BufferedImage.TYPE_INT_RGB)
+        val sg = sheet.createGraphics()
+        var n = 0
+        for (sc in 1..3) for (shot in 0 until 3) {
+            led.prefs["kk.sahne"] = "$sc"
+            if (shot > 0) { pg.tap(296f + 680f * (if (shot == 1) 0.28f else 0.74f), 380f, led); led.clock += 1200 }
+            for (i in 0 until 6) { led.clock += 160; render { pg.draw(it, led) } }
+            val img = render { pg.draw(it, led) }
+            sg.drawImage(img.getSubimage(296, 0, 680, 596), (n % 3) * 680, (n / 3) * 596, null); n++
+        }
+        sg.dispose(); ImageIO.write(sheet, "png", File("/tmp/claude-0/evcil.png"))
+    }
+    run {
         val f = FlipClock(); f.vw = 976f; f.vh = 596f; f.inset = 296f
         val sheet = BufferedImage(680 * 5, 596 * 4, BufferedImage.TYPE_INT_RGB)
         val sg = sheet.createGraphics()
