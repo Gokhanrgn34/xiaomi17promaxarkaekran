@@ -755,7 +755,12 @@ class MainActivity : Activity() {
         title: String, options: List<String>, multi: Boolean, checked: BooleanArray,
         factory: (Int) -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>,
         onPick: (Int) -> Unit, onOk: () -> Unit,
-        groups: List<String>? = null,
+    ) = previewDialog(title, options, multi, checked, factory, onPick, null, onOk)
+
+    private fun previewDialog(
+        title: String, options: List<String>, multi: Boolean, checked: BooleanArray,
+        factory: (Int) -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>,
+        onPick: (Int) -> Unit, groups: List<String>?, onOk: () -> Unit,
     ) {
         val list = android.widget.ListView(this)
         lateinit var dialog: AlertDialog
@@ -862,18 +867,18 @@ class MainActivity : Activity() {
                 .setItems(arrayOf("Tek bir tane seç", "İşaretlediklerimi sırayla oynat", "İşaretlediklerimi rastgele oynat")) { _, mode ->
                     if (mode == 0) {
                         if (thumb != null) {
-                            previewDialog(label, options, false, BooleanArray(options.size), thumb, { i -> env.putInt("$key.mod", 0); env.putInt(key, i); update() }, {}, groups)
+                            previewDialog(label, options, false, BooleanArray(options.size), thumb, { i -> env.putInt("$key.mod", 0); env.putInt(key, i); update() }, groups, {})
                         } else AlertDialog.Builder(context).setTitle(label).setItems(options.toTypedArray()) { _, i ->
                             env.putInt("$key.mod", 0); env.putInt(key, i); update()
                         }.show()
                     } else if (thumb != null) {
                         val marked = set("$key.sec")
                         val checked = BooleanArray(options.size) { marked.isEmpty() || it.toString() in marked }
-                        previewDialog("Hangileri?", options, true, checked, thumb, {}, {
+                        previewDialog("Hangileri?", options, true, checked, thumb, {}, groups, {
                             env.put("$key.sec", checked.indices.filter { checked[it] }.joinToString(","))
                             env.putInt("$key.mod", mode)
                             update()
-                        }, groups)
+                        })
                     } else {
                         val marked = set("$key.sec")
                         val checked = BooleanArray(options.size) { marked.isEmpty() || it.toString() in marked }
