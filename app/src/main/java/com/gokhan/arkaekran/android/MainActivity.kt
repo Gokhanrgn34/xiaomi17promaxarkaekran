@@ -728,6 +728,31 @@ class MainActivity : Activity() {
     private val thumbCache = android.util.LruCache<String, android.graphics.Bitmap>(340)
     private var thumbScope = ""
 
+    /** Hareketli küçük önizleme: sayfa, gerçek ekrandaki gibi her karede yeniden çizilir. */
+    private inner class AnimThumb(pair: Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>) {
+        val bitmap: android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(320, 240, android.graphics.Bitmap.Config.ARGB_8888)
+        private val canvas = android.graphics.Canvas(bitmap)
+        private val page = pair.first
+        private val demo = com.gokhan.arkaekran.core.DemoEnv(env, pair.second)
+        private val painter = CanvasPainter(this@MainActivity).also { it.canvas = canvas }
+        init {
+            page.vw = com.gokhan.arkaekran.core.Page.W
+            page.vh = com.gokhan.arkaekran.core.Page.H
+            page.inset = 0f
+            render()
+        }
+        fun render() {
+            runCatching {
+                canvas.drawColor(android.graphics.Color.BLACK)
+                canvas.save(); canvas.scale(0.5f, 0.5f)
+                page.draw(painter, demo)
+                canvas.restore()
+            }
+        }
+    }
+
+    private fun <V : Any> android.util.LruCache<Int, V>.getOrPut(k: Int, make: () -> V): V = get(k) ?: make().also { put(k, it) }
+
     /** Seçeneğin küçük canlı önizlemesi; gerçek ayarlara dokunmaz. */
     private fun thumbnail(id: String, factory: () -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>): android.graphics.Bitmap {
         thumbCache.get(id)?.let { return it }
@@ -766,7 +791,7 @@ class MainActivity : Activity() {
         onPick: (Int) -> Unit, groups: List<String>?, onOk: () -> Unit,
     ) {
         val list = android.widget.ListView(this)
-        val scope = thumbScope
+        val live = object : android.util.LruCache<Int, AnimThumb>(36) {}
         lateinit var dialog: AlertDialog
         // Satırlar: >= 0 süs numarası, -1 genel başlık, <= -2 grup başlığı (-2 - grup sırası)
         val rows = ArrayList<Int>()
@@ -826,7 +851,8 @@ class MainActivity : Activity() {
                 row.gravity = android.view.Gravity.CENTER_VERTICAL
                 row.setPadding(dp(10), dp(6), dp(10), dp(6))
                 val image = android.widget.ImageView(this@MainActivity)
-                image.setImageBitmap(thumbnail("$scope:$position") { factory(position) })
+                image.setImageBitmap(live.getOrPut(position) { AnimThumb(factory(position)) }.bitmap)
+                row.tag = position
                 row.addView(image, LinearLayout.LayoutParams(dp(150), dp(112)))
                 val name = android.widget.TextView(this@MainActivity)
                 name.text = options[position]
@@ -854,7 +880,21 @@ class MainActivity : Activity() {
         val builder = AlertDialog.Builder(this).setTitle(title).setView(list)
         if (multi) builder.setPositiveButton("Tamam") { _, _ -> onOk() } else builder.setNegativeButton("Kapat", null)
         dialog = builder.create()
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val tick = object : Runnable {
+            override fun run() {
+                for (c in 0 until list.childCount) {
+                    val row = list.getChildAt(c) as? LinearLayout ?: continue
+                    val pos = row.tag as? Int ?: continue
+                    val img = row.getChildAt(0) as? android.widget.ImageView ?: continue
+                    live.get(pos)?.let { it.render(); img.invalidate() }
+                }
+                handler.postDelayed(this, 70)
+            }
+        }
+        dialog.setOnDismissListener { handler.removeCallbacks(tick) }
         dialog.show()
+        handler.post(tick)
     }
 
     private fun LinearLayout.multi(label: String, key: String, options: List<String>, def: Int, groups: List<String>? = null, thumb: ((Int) -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>)? = null) {
