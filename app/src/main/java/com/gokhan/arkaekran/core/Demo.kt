@@ -6,6 +6,7 @@ import kotlin.math.sin
 /** Ayarlardaki küçük önizlemeler için: gerçek ayarlara dokunmadan bazı değerleri değiştirir. */
 class DemoEnv(private val base: Env, private val over: Map<String, String>) : Env by base {
     override fun get(key: String, def: String): String = over[key] ?: base.get(key, def)
+    override val accent: Int get() = over["renk"]?.toIntOrNull()?.let { Col.ACCENTS[it.mod(Col.ACCENTS.size)] } ?: base.accent
     override fun put(key: String, value: String) {}
     override fun action(command: String) {}
     override fun callAction(action: String) {}

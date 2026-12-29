@@ -43,6 +43,7 @@ import com.gokhan.arkaekran.core.FONTS
 import com.gokhan.arkaekran.core.LENS_STYLES
 import com.gokhan.arkaekran.core.Led
 import com.gokhan.arkaekran.core.LedLights
+import com.gokhan.arkaekran.core.LedStudio
 import com.gokhan.arkaekran.core.MusicShow
 import com.gokhan.arkaekran.core.TRANSITIONS
 import com.gokhan.arkaekran.core.allPages
@@ -223,13 +224,13 @@ class MainActivity : Activity() {
         column.title("Parlaklık, arka ekranda açtığın uygulamalara da uygulanır (ekran karartılarak). Otomatik için “Arka ekrana gönder” açık olmalı.", 13f)
         column.title("Tema", 17f)
         val colors = listOf("Turuncu", "Mavi", "Yeşil", "Mor", "Pembe", "Camgöbeği", "Sarı", "Beyaz")
-        column.choice("Tema rengi", "renk", 0, colors)
+        column.choice("Tema rengi", "renk", 0, colors) { i -> com.gokhan.arkaekran.core.DigitalClock() to mapOf("renk" to i.toString()) }
         column.title("Kameraların çevresi", 17f)
         column.multi("Kamera süsü", "lens.sus", LENS_STYLES, 0, groups = com.gokhan.arkaekran.core.LENS_GROUPS) { i -> Pair(com.gokhan.arkaekran.core.LensPreview(i), emptyMap()) }
         column.choice("Süs ne zaman görünsün", "lens.tam", 0, com.gokhan.arkaekran.core.LENS_MODES)
-        column.choice("Üst kamera rengi", "lens.c1", 0, com.gokhan.arkaekran.core.LENS_COLORS)
-        column.choice("Alt kamera rengi", "lens.c2", 0, listOf("Üsttekiyle aynı") + com.gokhan.arkaekran.core.LENS_COLORS)
-        column.choice("Kameraların zamanlaması", "lens.zaman", 0, com.gokhan.arkaekran.core.LENS_TIMING)
+        column.choice("Üst kamera rengi", "lens.c1", 0, com.gokhan.arkaekran.core.LENS_COLORS) { i -> com.gokhan.arkaekran.core.LensPreview(env.getInt("lens.sus", 0)) to mapOf("lens.c1" to i.toString()) }
+        column.choice("Alt kamera rengi", "lens.c2", 0, listOf("Üsttekiyle aynı") + com.gokhan.arkaekran.core.LENS_COLORS) { i -> com.gokhan.arkaekran.core.LensPreview(env.getInt("lens.sus", 0)) to mapOf("lens.c2" to i.toString()) }
+        column.choice("Kameraların zamanlaması", "lens.zaman", 0, com.gokhan.arkaekran.core.LENS_TIMING) { i -> com.gokhan.arkaekran.core.LensPreview(env.getInt("lens.sus", 0)) to mapOf("lens.zaman" to i.toString()) }
         column.slider("Merceklerin yatay yeri", "lens.x", 148, 60, 240, "")
         column.slider("Üst mercek yüksekliği", "lens.y1", 160, 60, 280, "")
         column.slider("Alt mercek yüksekliği", "lens.y2", 436, 300, 540, "")
@@ -267,10 +268,10 @@ class MainActivity : Activity() {
         val preview = column.preview("led")
         column.field("Yazıların (birden fazlaysa | ile ayır, emoji olur)", "led.yazi", "MERHABA ✨")
         column.choice("Gösterilecek yazı", "led.mesaj", 0) { Led.messages(env) }
-        column.multi("Yazı hareketi", "led.efekt", Led.EFFECTS, 0)
-        column.multi("Renk", "led.renk", Led.COLORS, 9)
-        column.choice("Yazı tipi", "led.stil", 1, Led.STYLES)
-        column.choice("Yazı biçimi (Normal yazıda)", "led.font", 0, FONTS)
+        column.multi("Yazı hareketi", "led.efekt", Led.EFFECTS, 0) { i -> LedStudio() to mapOf("led.efekt" to i.toString(), "led.efekt.mod" to "0") }
+        column.multi("Renk", "led.renk", Led.COLORS, 9) { i -> LedStudio() to mapOf("led.renk" to i.toString(), "led.renk.mod" to "0") }
+        column.choice("Yazı tipi", "led.stil", 1, Led.STYLES) { i -> LedStudio() to mapOf("led.stil" to i.toString()) }
+        column.choice("Yazı biçimi (Normal yazıda)", "led.font", 0, FONTS) { i -> LedStudio() to mapOf("led.font" to i.toString(), "led.stil" to "0") }
         column.slider("Yazı büyüklüğü", "led.boyut", 100, 30, 200, "%")
         column.choice("Hız", "led.hiz", 2, listOf("1 (yavaş)", "2", "3", "4", "5 (hızlı)"))
         column.button("🎲  Rastgele karıştır", env.accent) {
@@ -285,13 +286,13 @@ class MainActivity : Activity() {
 
         column.title("Işık efektleri", 17f)
         val lights = column.preview("isiklar")
-        column.multi("Işık deseni", "isik.desen", LedLights.NAMES, 0)
+        column.multi("Işık deseni", "isik.desen", LedLights.NAMES, 0) { i -> LedLights() to mapOf("isik.desen" to i.toString(), "isik.desen.mod" to "0") }
         column.toggle("Desenin üstünde yazımı göster (yukarıdaki yazı ve hareketle)", "isik.yazi", "0")
         column.button("Arka ekranda göster") { run("sayfa:isiklar") }
 
         column.title("Emoji ve piksel", 17f)
-        column.choice("Emoji grubu", "emoji.grup", 0, EmojiShow.GROUPS.map { it.first })
-        column.multi("Emoji animasyonu", "emoji.anim", EmojiShow.ANIMS, 0)
+        column.choice("Emoji grubu", "emoji.grup", 0, EmojiShow.GROUPS.map { it.first }) { i -> EmojiShow() to mapOf("emoji.grup" to i.toString()) }
+        column.multi("Emoji animasyonu", "emoji.anim", EmojiShow.ANIMS, 0) { i -> EmojiShow() to mapOf("emoji.anim" to i.toString(), "emoji.anim.mod" to "0") }
         column.button("Emojileri göster") { run("sayfa:emoji") }
         column.button("Piksel animasyonları göster") { run("sayfa:piksel") }
         column.choice("LED fotoğraf alanı (arka ekranda iki parmakla da değişir)", "ledfoto.alan", 1, listOf("Kameralardan sonrası", "Bütün ekran"))
@@ -688,18 +689,24 @@ class MainActivity : Activity() {
         return view
     }
 
-    private fun LinearLayout.choice(label: String, key: String, def: Int, options: List<String>) =
-        choice(label, key, def) { options }
+    private fun LinearLayout.choice(label: String, key: String, def: Int, options: List<String>, thumb: ((Int) -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>)? = null) =
+        choice(label, key, def, thumb) { options }
 
     /** Dokununca bütün seçenekleri listeleyen düğme. */
-    private fun LinearLayout.choice(label: String, key: String, def: Int, options: () -> List<String>) {
+    private fun LinearLayout.choice(label: String, key: String, def: Int, options: () -> List<String>) = choice(label, key, def, null, options)
+
+    private fun LinearLayout.choice(label: String, key: String, def: Int, thumb: ((Int) -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>)?, options: () -> List<String>) {
         lateinit var button: Button
         fun update() {
             val list = options()
             button.text = "$label:  ${list[env.getInt(key, def).mod(list.size)]}"
         }
         button = button("") {
-            AlertDialog.Builder(context).setTitle(label)
+            if (thumb != null) {
+                thumbCache.evictAll(); thumbScope = key
+                val list = options()
+                previewDialog(label, list, false, BooleanArray(list.size), thumb, { i -> env.putInt(key, i); update() }, null, {})
+            } else AlertDialog.Builder(context).setTitle(label)
                 .setItems(options().toTypedArray()) { _, i -> env.putInt(key, i); update() }
                 .show()
         }
@@ -719,6 +726,7 @@ class MainActivity : Activity() {
 
     /** Tek seçim, ya da işaretlenenleri sırayla / rastgele oynatma. */
     private val thumbCache = android.util.LruCache<String, android.graphics.Bitmap>(340)
+    private var thumbScope = ""
 
     /** Seçeneğin küçük canlı önizlemesi; gerçek ayarlara dokunmaz. */
     private fun thumbnail(id: String, factory: () -> Pair<com.gokhan.arkaekran.core.Page, Map<String, String>>): android.graphics.Bitmap {
@@ -758,6 +766,7 @@ class MainActivity : Activity() {
         onPick: (Int) -> Unit, groups: List<String>?, onOk: () -> Unit,
     ) {
         val list = android.widget.ListView(this)
+        val scope = thumbScope
         lateinit var dialog: AlertDialog
         // Satırlar: >= 0 süs numarası, -1 genel başlık, <= -2 grup başlığı (-2 - grup sırası)
         val rows = ArrayList<Int>()
@@ -817,7 +826,7 @@ class MainActivity : Activity() {
                 row.gravity = android.view.Gravity.CENTER_VERTICAL
                 row.setPadding(dp(10), dp(6), dp(10), dp(6))
                 val image = android.widget.ImageView(this@MainActivity)
-                image.setImageBitmap(thumbnail("$title:$position") { factory(position) })
+                image.setImageBitmap(thumbnail("$scope:$position") { factory(position) })
                 row.addView(image, LinearLayout.LayoutParams(dp(150), dp(112)))
                 val name = android.widget.TextView(this@MainActivity)
                 name.text = options[position]
@@ -858,6 +867,7 @@ class MainActivity : Activity() {
             }
         }
         button = button("") {
+            thumbScope = key
             AlertDialog.Builder(context).setTitle(label)
                 .setItems(arrayOf("Tek bir tane seç", "İşaretlediklerimi sırayla oynat", "İşaretlediklerimi rastgele oynat")) { _, mode ->
                     if (mode == 0) {
