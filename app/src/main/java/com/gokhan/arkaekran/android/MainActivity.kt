@@ -182,6 +182,7 @@ class MainActivity : Activity() {
         column.title("Bu uygulama Gökhan Ergün tarafından yapılmıştır", 14f).setTextColor(env.accent)
         status = column.title("", 15f)
         simulator()
+        column.button("⬇  Uygulamayı güncelle  (şu an: ${Updater.versionName(this)})") { Updater.start(this) { msg -> status?.text = msg; toast(msg) } }
         column.button("▶  Arka ekrana gönder", env.accent) {
             if (!Rear.ready()) askShizuku() else {
                 // Benzetimde şu an görünen sayfa arka ekrana gitsin.
@@ -251,6 +252,8 @@ class MainActivity : Activity() {
         column.toggle("Tarih satırında saniye ve ilerleme çubuğu", "retro.sn", "1")
         column.button("Retro saati arka ekranda göster") { run("sayfa:retrosaat") }
         column.title("Kedi ve köpek", 17f)
+        column.choice("Hayvan", "kk.hayvan", 0, listOf("Yalnız kedi", "Yalnız köpek", "Kedi ve köpek birlikte"))
+        column.button("Su samurlarını arka ekranda göster") { run("sayfa:susamuru") }
         column.choice("Kedinin rengi", "kk.kedi", 0, com.gokhan.arkaekran.core.KediKopekPage.CAT_COLORS)
         column.choice("Köpeğin rengi", "kk.kopek", 0, com.gokhan.arkaekran.core.KediKopekPage.DOG_COLORS)
         column.choice("Oda", "kk.sahne", 0, com.gokhan.arkaekran.core.KediKopekPage.SCENES)

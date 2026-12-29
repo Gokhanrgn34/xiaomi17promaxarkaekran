@@ -46,6 +46,7 @@ private class Hayvan(val dog: Boolean, var color: Int) {
     var happy = 0f
     var blinkAt = 0L
     var blinkUntil = 0L
+    var ox = 0f; var tx = 0f; var oz = 0f; var tz = 0f; var walking = false; var phase = 0f; var nextWalk = 0L
     var bubble = ""
     var bubbleUntil = 0L
     val acts get() = if (dog) DOG_ACTS else CAT_ACTS
@@ -126,11 +127,13 @@ class KediKopekPage : Page("kedikopek", "Kedi ve Köpek", "Eğlence") {
 
     // Çizim ölçüleri
     private var gy = 0f; private var catX = 0f; private var dogX = 0f; private var k = 1f
+    private var showCat = true; private var showDog = true; private var single = false
+    private var wander = 0f
 
     override fun tap(x: Float, y: Float, env: Env) {
         val now = env.uptime()
-        val hitCat = abs(x - catX) < 120 * k && y > gy - 330 * k && y < gy + 20
-        val hitDog = abs(x - dogX) < 120 * k && y > gy - 330 * k && y < gy + 20
+        val hitCat = showCat && abs(x - catX) < 120 * k && y > gy - 330 * k && y < gy + 20
+        val hitDog = showDog && abs(x - dogX) < 120 * k && y > gy - 330 * k && y < gy + 20
         when {
             hitCat -> { reaction(cat, env); spawnHearts(catX, gy - 250 * k, env) }
             hitDog -> { reaction(dog, env); spawnHearts(dogX, gy - 250 * k, env) }
@@ -193,6 +196,10 @@ class KediKopekPage : Page("kedikopek", "Kedi ve Köpek", "Eğlence") {
             9 -> { T[Hayvan.LOOK_X] = sin(d * 0.9f); T[Hayvan.LOOK_Y] = 0.5f * sin(d * 0.7f + 1); T[Hayvan.HEAD_DX] = sin(d * 0.9f) * 16f; T[Hayvan.HEAD_ROT] = sin(d * 0.9f) * 0.12f }
         }
         if (pet.act != 1) T[Hayvan.EARS] += 0.2f * sin(d * 0.8f)
+        if (pet.walking && (pet.act == 0 || pet.act == 9 || pet.act == 8)) {
+            T[Hayvan.PAW_L] = 0.35f * max(0f, sin(pet.phase)); T[Hayvan.PAW_R] = 0.35f * max(0f, -sin(pet.phase))
+            T[Hayvan.HEAD_DX] = (if (pet.tx > pet.ox) 8f else -8f); T[Hayvan.TAIL] = 1.6f; T[Hayvan.SMILE] = 0.7f; T[Hayvan.SQUASH] = 1f + 0.02f * sin(pet.phase * 2)
+        }
     }
 
     override fun draw(p: Painter, env: Env) {
@@ -221,24 +228,44 @@ class KediKopekPage : Page("kedikopek", "Kedi ve Köpek", "Eğlence") {
         }
 
         val area = vw - inset
-        k = min(area / 640f, vh / 560f) * 1.0f
-        gy = vh * 0.86f
-        catX = inset + area * 0.28f
-        dogX = inset + area * 0.74f
+        val mode = env.getInt("kk.hayvan", 0).mod(3)
+        showCat = mode != 1; showDog = mode != 0; single = mode != 2
+        k = min(area / 640f, vh / 560f) * (if (single) 1.38f else 1.0f)
+        gy = vh * (if (single) 0.9f else 0.86f)
+        wander = if (single) area * 0.2f else area * 0.07f
+        // kendi kendine dolaşma: ara sıra yeni bir yere yürür (yakına gelip uzaklaşır)
+        for (pet in listOf(cat, dog)) {
+            if (pet.act == 1) pet.walking = false
+            if (!pet.walking && now > pet.nextWalk) {
+                pet.nextWalk = now + 6000 + rnd.nextInt(7000)
+                if (pet.act != 1 && (pet.act == 0 || pet.act == 9 || pet.act == 8) && rnd.nextInt(3) != 0) { pet.tx = (rnd.nextFloat() * 2 - 1) * wander; pet.tz = rnd.nextFloat() * 2 - 1; pet.walking = true }
+            }
+            if (pet.walking) {
+                val d = pet.tx - pet.ox
+                val sp = area * 0.12f * dt
+                if (abs(d) < sp * 1.2f && abs(pet.tz - pet.oz) < 0.04f) pet.walking = false
+                pet.ox += (if (abs(d) < sp) d else sp * if (d > 0) 1 else -1)
+                pet.oz += (pet.tz - pet.oz) * min(1f, dt * 0.8f)
+                pet.phase += dt * 7f
+            } else pet.oz += (0f - pet.oz) * 0f
+        }
+        catX = if (single) inset + area * 0.5f else inset + area * 0.28f
+        dogX = if (single) inset + area * 0.5f else inset + area * 0.74f
+        catX += cat.ox; dogX += dog.ox
         val sc = scene(env)
         drawRoom(p, env, sc, t)
 
         // top / yumak
         drawToys(p, env, now, t)
-        drawCat(p, cat, catX, gy, k, now, t, sc)
-        drawDog(p, dog, dogX, gy, k, now, t, sc)
+        if (showCat) drawCat(p, cat, catX, gy + cat.oz * 26 * k, k * (1 + cat.oz * 0.12f), now, t, sc)
+        if (showDog) drawDog(p, dog, dogX, gy + dog.oz * 26 * k, k * (1 + dog.oz * 0.12f), now, t, sc)
 
         // baloncuklar
-        for (pet in listOf(cat, dog)) if (now < pet.bubbleUntil) {
+        for (pet in listOf(cat, dog)) if (now < pet.bubbleUntil && (if (pet.dog) showDog else showCat)) {
             val bx = if (pet.dog) dogX else catX
             val a = min(1f, (pet.bubbleUntil - now) / 300f)
             val w = p.textWidth(pet.bubble, 30f * k, true) + 40 * k
-            p.rect(bx - w / 2 + 40 * k, gy - 400 * k, w, 54 * k, Col.alpha(Col.WHITE, 0.95f * a), 26f * k)
+            p.rect(bx - w / 2 + 40 * k, max(8f, gy - 400 * k), w, 54 * k, Col.alpha(Col.WHITE, 0.95f * a), 26f * k)
             p.poly(floatArrayOf(bx + 20 * k, gy - 348 * k, bx + 50 * k, gy - 348 * k, bx + 10 * k, gy - 320 * k), Col.alpha(Col.WHITE, 0.95f * a))
             p.text(pet.bubble, bx + 40 * k, gy - 373 * k, 30f * k, Col.alpha(0xFF2A2A30.toInt(), a), bold = true)
         }
@@ -254,6 +281,7 @@ class KediKopekPage : Page("kedikopek", "Kedi ve Köpek", "Eğlence") {
         }
         // etkinlik adı (kısa süre)
         for ((i, pet) in listOf(cat, dog).withIndex()) {
+            if (!(if (i == 0) showCat else showDog)) continue
             val age = (now - pet.since) / 1000f
             if (age < 2.2f && age > 0f) {
                 val a = (1 - age / 2.2f).coerceIn(0f, 1f)
@@ -300,7 +328,8 @@ class KediKopekPage : Page("kedikopek", "Kedi ve Köpek", "Eğlence") {
     private fun drawToys(p: Painter, env: Env, now: Long, t: Float) {
         // mama kapları
         for (side in 0..1) {
-            val x = if (side == 0) catX + 130 * k else dogX - 140 * k
+            if (!(if (side == 0) showCat else showDog)) continue
+            val x = if (side == 0) (catX - cat.ox) + (if (single) 190 else 130) * k else (dogX - dog.ox) - (if (single) -190 else 140) * k
             val pet = if (side == 0) cat else dog
             val bc = if (side == 0) 0xFF5AA9E6.toInt() else 0xFFE6685A.toInt()
             ell(p, x, gy + 6 * k, 46 * k, 11 * k, Col.alpha(Col.BG, 0.25f))
@@ -313,8 +342,8 @@ class KediKopekPage : Page("kedikopek", "Kedi ve Köpek", "Eğlence") {
         // top / yumak (oyun etkinliği sırasında)
         val ageB = (now - ballT) / 1000f
         if ((cat.act == 3 || dog.act == 3) && ageB < 9f) {
-            val mid = (catX + dogX) / 2
-            val x = mid + sin(t * 2.4f) * (dogX - catX) * 0.34f
+            val mid = if (single) (if (showCat) catX else dogX) - (if (showCat) cat.ox else dog.ox) else (catX + dogX) / 2
+            val x = mid + sin(t * 2.4f) * (if (single) 110f * k else (dogX - catX) * 0.34f)
             val bounce = abs(sin(t * 4.8f)) * 70 * k
             ell(p, x, gy + 8 * k, 20 * k, 5 * k, Col.alpha(Col.BG, 0.25f))
             p.circle(x, gy - 18 * k - bounce, 20 * k, 0xFFE63946.toInt())
@@ -333,7 +362,7 @@ class KediKopekPage : Page("kedikopek", "Kedi ve Köpek", "Eğlence") {
         val spin = P[Hayvan.SPIN]
         val jump = P[Hayvan.JUMP] * 70 * k
         val breath = sin(t * 2.1f) * 0.012f
-        val y = y0 - jump
+        val y = y0 - jump - (if (c.walking) abs(sin(c.phase)) * 6 * k else 0f)
         ell(p, x, y0 + 4 * k, (95 - jump / k * 0.4f) * k, 14 * k, Col.alpha(Col.BG, 0.28f))
         if (lie > 0.5f) { drawCatSleep(p, c, x, y, k, t, base, belly, dark); return }
         p.save()
@@ -352,7 +381,9 @@ class KediKopekPage : Page("kedikopek", "Kedi ve Köpek", "Eğlence") {
         // arka bacaklar + gövde
         val sq = P[Hayvan.SQUASH] + breath
         ell(p, x, y - 80 * k, 68 * k, 82 * k * sq, base)
+        ell(p, x + 36 * k, y - 70 * k, 28 * k, 56 * k, Col.alpha(0xFF000000.toInt(), 0.12f))
         ell(p, x, y - 70 * k, 38 * k, 58 * k * sq, belly)
+        ell(p, x - 26 * k, y - 112 * k, 28 * k, 42 * k, Col.alpha(Col.WHITE, 0.12f))
         ell(p, x - 46 * k, y - 28 * k, 34 * k, 28 * k, base); ell(p, x + 46 * k, y - 28 * k, 34 * k, 28 * k, base)
         ell(p, x - 50 * k, y - 8 * k, 26 * k, 11 * k, belly); ell(p, x + 50 * k, y - 8 * k, 26 * k, 11 * k, belly)
         // çizgiler
@@ -376,6 +407,8 @@ class KediKopekPage : Page("kedikopek", "Kedi ve Köpek", "Eğlence") {
         p.poly(floatArrayOf(hx - 50 * k, hy - 30 * k, hx - 46 * k, hy - 68 * k + ew, hx - 22 * k, hy - 50 * k), 0xFFF29BB0.toInt())
         p.poly(floatArrayOf(hx + 50 * k, hy - 30 * k, hx + 46 * k, hy - 68 * k - ew, hx + 22 * k, hy - 50 * k), 0xFFF29BB0.toInt())
         ell(p, hx, hy, 66 * k, 58 * k, base)
+        ell(p, hx + 28 * k, hy + 20 * k, 34 * k, 28 * k, Col.alpha(0xFF000000.toInt(), 0.11f))
+        ell(p, hx - 22 * k, hy - 22 * k, 30 * k, 20 * k, Col.alpha(Col.WHITE, 0.14f))
         ell(p, hx - 44 * k, hy + 22 * k, 24 * k, 18 * k, base); ell(p, hx + 44 * k, hy + 22 * k, 24 * k, 18 * k, base)
         ell(p, hx, hy + 22 * k, 30 * k, 22 * k, belly)
         // yüz
@@ -478,7 +511,7 @@ class KediKopekPage : Page("kedikopek", "Kedi ve Köpek", "Eğlence") {
         val belly = fur(base, 1.18f).let { if ((base shr 16 and 255) < 80) fur(base, 2f) else it }
         val dark = fur(base, 0.62f)
         val beg = P[Hayvan.BEG]
-        val y = y0
+        val y = y0 - (if (d.walking) abs(sin(d.phase)) * 6 * k else 0f)
         ell(p, x, y0 + 4 * k, 110 * k, 15 * k, Col.alpha(Col.BG, 0.28f))
         if (P[Hayvan.LIE] > 0.5f) { drawDogSleep(p, d, x, y, k, t, base, belly, dark); return }
         val sq = P[Hayvan.SQUASH] + sin(t * 2f) * 0.012f
@@ -491,6 +524,8 @@ class KediKopekPage : Page("kedikopek", "Kedi ve Köpek", "Eğlence") {
         // gövde
         val lift = beg * 40 * k
         ell(p, x, y - 90 * k - lift * 0.3f, 76 * k, 92 * k * sq, base)
+        ell(p, x + 40 * k, y - 80 * k - lift * 0.3f, 28 * k, 58 * k, Col.alpha(0xFF000000.toInt(), 0.12f))
+        ell(p, x - 28 * k, y - 126 * k - lift * 0.3f, 30 * k, 44 * k, Col.alpha(Col.WHITE, 0.12f))
         ell(p, x, y - 76 * k - lift * 0.3f, 44 * k, 64 * k * sq, belly)
         ell(p, x - 56 * k, y - 30 * k, 38 * k, 30 * k, base); ell(p, x + 56 * k, y - 30 * k, 38 * k, 30 * k, base)
         ell(p, x - 62 * k, y - 8 * k, 30 * k, 11 * k, belly); ell(p, x + 62 * k, y - 8 * k, 30 * k, 11 * k, belly)
@@ -502,8 +537,9 @@ class KediKopekPage : Page("kedikopek", "Kedi ve Köpek", "Eğlence") {
             limb(p, lx, y - 120 * k, lx - 14 * k, y - 160 * k + bob, 26 * k, base); ell(p, lx - 14 * k, y - 160 * k + bob, 17 * k, 13 * k, belly)
             limb(p, rx, y - 120 * k, rx + 14 * k, y - 160 * k - bob, 26 * k, base); ell(p, rx + 14 * k, y - 160 * k - bob, 17 * k, 13 * k, belly)
         } else {
-            limb(p, lx, y - 110 * k, lx, y - 16 * k, 26 * k, base); ell(p, lx, y - 12 * k, 20 * k, 12 * k, belly)
-            limb(p, rx, y - 110 * k, rx, y - 16 * k, 26 * k, base); ell(p, rx, y - 12 * k, 20 * k, 12 * k, belly)
+            limb(p, lx, y - 110 * k, lx, y - 16 * k - pl * 50 * k, 26 * k, base); ell(p, lx, y - 12 * k - pl * 50 * k, 20 * k, 12 * k, belly)
+            val prr = P[Hayvan.PAW_R]
+            limb(p, rx, y - 110 * k, rx, y - 16 * k - prr * 50 * k, 26 * k, base); ell(p, rx, y - 12 * k - prr * 50 * k, 20 * k, 12 * k, belly)
         }
         // baş
         val eatDown = P[Hayvan.HEAD_DY]
@@ -511,6 +547,8 @@ class KediKopekPage : Page("kedikopek", "Kedi ve Köpek", "Eğlence") {
         val hy = y - 186 * k + eatDown * 70 * k - beg * 30 * k - lift * 0.4f + sin(t * 2f) * 1.5f * k
         p.save(); p.rotate(P[Hayvan.HEAD_ROT] * 57.3f, hx, hy + 30 * k)
         ell(p, hx, hy, 70 * k, 62 * k, base)
+        ell(p, hx + 30 * k, hy + 22 * k, 36 * k, 28 * k, Col.alpha(0xFF000000.toInt(), 0.11f))
+        ell(p, hx - 24 * k, hy - 24 * k, 32 * k, 22 * k, Col.alpha(Col.WHITE, 0.14f))
         // kulaklar
         val ew = P[Hayvan.EARS] * 10f
         ell(p, hx - 64 * k, hy + 6 * k, 22 * k, 46 * k, dark, 14f + ew * 4 + sin(t * 1.5f) * 2)
