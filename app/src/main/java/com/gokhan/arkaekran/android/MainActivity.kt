@@ -182,7 +182,6 @@ class MainActivity : Activity() {
         column.title("Bu uygulama Gökhan Ergün tarafından yapılmıştır", 14f).setTextColor(env.accent)
         status = column.title("", 15f)
         simulator()
-        column.button("⬇  Uygulamayı güncelle  (şu an: ${Updater.versionName(this)})") { Updater.start(this) { msg -> status?.text = msg; toast(msg) } }
         column.button("▶  Arka ekrana gönder", env.accent) {
             if (!Rear.ready()) askShizuku() else {
                 // Benzetimde şu an görünen sayfa arka ekrana gitsin.
