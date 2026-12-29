@@ -486,7 +486,7 @@ private fun drawRgbRing(p: Painter, env: Env, style: Int, x: Float, y: Float, r:
     }
 }
 
-private val RGB_FAMS2 = listOf("Çift halka (RGB)", "Dönen neon tüp (RGB)", "Çift neon tüp (RGB)", "Nefes alan çift halka (RGB)", "Nabız dalgası (RGB)", "Flaş yıldızı (RGB)", "Strobo (RGB)", "Kuyruklu ışık (RGB)")
+private val RGB_FAMS2 = listOf("Çift halka (RGB)", "Dönen neon tüp (RGB)", "Çift neon tüp (RGB)", "Nefes alan çift halka (RGB)", "Nabız dalgası (RGB)", "Flaş parlaması (RGB)", "Strobo (RGB)", "Kuyruklu ışık (RGB)")
 
 private fun drawRgbRing2(p: Painter, env: Env, style: Int, x: Float, y: Float, r: Float, n: Int, t: Float, dir: Float) {
     val g = style - 412
@@ -542,12 +542,8 @@ private fun drawRgbRing2(p: Painter, env: Env, style: Int, x: Float, y: Float, r
             val c = palCol(pal, idx * 0.31f)
             val a = kotlin.math.exp(-ph * 4f)
             p.circle(x, y, R, Col.alpha(c, 0.2f + 0.8f * a), 8f)
-            val rays = 16
-            for (i in 0 until rays) {
-                val an = (i * 360f / rays + idx * 11f) * 0.0174533f
-                val l0 = R + 8f; val l1 = l0 + (10f + 46f * (i % 2)) * (0.3f + ph) * a * 1.6f
-                p.line(x + cos(an) * l0, y + sin(an) * l0, x + cos(an) * l1, y + sin(an) * l1, Col.alpha(c, a), 4f)
-            }
+            p.circle(x, y, R + 6f, Col.alpha(c, 0.5f * a), 16f)
+            p.circle(x, y, R + 14f, Col.alpha(c, 0.25f * a), 24f)
             p.circle(x, y, R, Col.alpha(Col.WHITE, a), 3f)
         }
         6 -> {
