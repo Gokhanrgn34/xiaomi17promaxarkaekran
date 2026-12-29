@@ -486,6 +486,90 @@ private fun drawRgbRing(p: Painter, env: Env, style: Int, x: Float, y: Float, r:
     }
 }
 
+private val RGB_FAMS2 = listOf("Çift halka (RGB)", "Dönen neon tüp (RGB)", "Çift neon tüp (RGB)", "Nefes alan çift halka (RGB)", "Nabız dalgası (RGB)", "Flaş yıldızı (RGB)", "Strobo (RGB)", "Kuyruklu ışık (RGB)")
+
+private fun drawRgbRing2(p: Painter, env: Env, style: Int, x: Float, y: Float, r: Float, n: Int, t: Float, dir: Float) {
+    val g = style - 412
+    val fam = g / 25; val pi = g % 25
+    val pal = palette(env, n, RGB_PALS[pi].second)
+    val R = r + 14f
+    fun band(rr: Float, a0: Float, span: Float, c: Int, w: Float, al: Float = 1f) {
+        p.arc(x, y, rr, a0, span, Col.alpha(c, 0.2f * al), w * 3f)
+        p.arc(x, y, rr, a0, span, Col.alpha(c, 0.9f * al), w)
+        p.arc(x, y, rr, a0, span, Col.alpha(Col.WHITE, 0.7f * al), kotlin.math.max(1.5f, w * 0.3f))
+    }
+    when (fam) {
+        0 -> {
+            val seg = 40
+            for (i in 0 until seg) {
+                val a = i * 360f / seg
+                band(R, a, 360f / seg + 0.8f, palCol(pal, i / seg.toFloat() + t * 0.2f * dir), 8f)
+                band(R - 20f, a, 360f / seg + 0.8f, palCol(pal, i / seg.toFloat() - t * 0.2f * dir + 0.5f), 5f, 0.85f)
+            }
+        }
+        1 -> {
+            p.circle(x, y, R, Col.alpha(0xFF2A2A30.toInt(), 0.85f), 13f)
+            val head = t * 140f * dir + n * 50f
+            for (i in 0 until 14) {
+                val al = 1f - i / 14f
+                band(R, head - i * 9f * dir - 8f, 9f, palCol(pal, i * 0.04f + t * 0.1f), 9f, al)
+            }
+        }
+        2 -> {
+            val flick = if (noise((t * 8f).toInt(), n + pi) > 0.88f) 0.3f else 1f
+            for (i in 0 until 4) band(R, i * 90f + 8f + t * 10f * dir, 70f, palCol(pal, i / 4f), 10f, flick)
+            for (i in 0 until 3) band(R - 22f, i * 120f + 10f - t * 18f * dir, 95f, palCol(pal, i / 3f + 0.5f), 6f, 0.9f)
+        }
+        3 -> {
+            val k = 0.5f + 0.5f * sin(t * 1.7f + n * 0.9f)
+            val c1 = palCol(pal, t * 0.07f); val c2 = palCol(pal, t * 0.07f + 0.5f)
+            p.circle(x, y, R + k * 10f, Col.alpha(c1, 0.12f + 0.12f * k), 24f)
+            p.circle(x, y, R + k * 10f, c1, 5f + 4f * k)
+            p.circle(x, y, R - 18f - k * 10f, Col.alpha(c2, 0.12f + 0.12f * (1 - k)), 20f)
+            p.circle(x, y, R - 18f - k * 10f, c2, 4f + 4f * (1 - k))
+        }
+        4 -> {
+            p.circle(x, y, R, Col.alpha(palCol(pal, 0f), 0.35f), 4f)
+            for (i in 0 until 3) {
+                val k = (t * 0.5f + i / 3f + n * 0.17f) % 1f
+                p.circle(x, y, R + k * 55f, Col.alpha(palCol(pal, i / 3f + t * 0.1f), (1 - k) * 0.9f), 6f * (1 - k) + 2f)
+            }
+            p.circle(x, y, R, Col.alpha(Col.WHITE, 0.5f), 2f)
+        }
+        5 -> {
+            val ph = (t * 1.0f + n * 0.3f) % 1f
+            val idx = (t * 1.0f + n * 0.3f).toInt()
+            val c = palCol(pal, idx * 0.31f)
+            val a = kotlin.math.exp(-ph * 4f)
+            p.circle(x, y, R, Col.alpha(c, 0.2f + 0.8f * a), 8f)
+            val rays = 16
+            for (i in 0 until rays) {
+                val an = (i * 360f / rays + idx * 11f) * 0.0174533f
+                val l0 = R + 8f; val l1 = l0 + (10f + 46f * (i % 2)) * (0.3f + ph) * a * 1.6f
+                p.line(x + cos(an) * l0, y + sin(an) * l0, x + cos(an) * l1, y + sin(an) * l1, Col.alpha(c, a), 4f)
+            }
+            p.circle(x, y, R, Col.alpha(Col.WHITE, a), 3f)
+        }
+        6 -> {
+            val cyc = (t * 4f + n * 0.5f).toInt()
+            val c = palCol(pal, cyc * 0.23f)
+            val on = cyc % 2
+            band(R, 0f + on * 180f, 175f, c, 10f)
+            band(R, 180f - on * 180f, 175f, Col.alpha(c, 0.25f), 5f, 0.5f)
+        }
+        7 -> {
+            val head = t * 210f * dir + n * 70f
+            p.circle(x, y, R, Col.alpha(palCol(pal, 0f), 0.14f), 5f)
+            for (i in 0 until 40) {
+                val al = 1f - i / 40f
+                band(R, head - i * 4f * dir, 5f, palCol(pal, i * 0.02f + t * 0.12f), 8f * (0.4f + 0.6f * al), al * al)
+            }
+            val ha = head * 0.0174533f
+            p.circle(x + cos(ha) * R, y + sin(ha) * R, 9f, Col.WHITE)
+        }
+    }
+}
+
 private fun buildLensList(): Triple<IntArray, List<String>, List<String>> {
     val ids = ArrayList<Int>(); val names = ArrayList<String>(); val groups = ArrayList<String>()
     for (i in LENS_OLD.indices) if (i != 17 && i != 26) { ids.add(i); names.add(LENS_OLD[i]); groups.add("Klasik") }
@@ -495,6 +579,7 @@ private fun buildLensList(): Triple<IntArray, List<String>, List<String>> {
     for (k in LENS_VEHICLES.indices) { ids.add(196 + k); names.add("${LENS_VEHICLES[k]} · iki kamerayı dolaşır"); groups.add("Araçlar · iki kamerayı dolaşır") }
     for (f in LENS_OUTER_FAMS.indices) for (pi in 0 until 10) { ids.add(212 + f * 10 + pi); names.add("${LENS_PAL_NAMES[pi]} · ${LENS_OUTER_FAMS[f]}"); groups.add("${LENS_OUTER_FAMS[f]} (iki kamera birlikte)") }
     for (f in RGB_FAMS.indices) for (pi in RGB_PALS.indices) { ids.add(312 + f * 25 + pi); names.add("${RGB_PALS[pi].first} · ${RGB_FAMS[f]}"); groups.add(RGB_FAMS[f]) }
+    for (f in RGB_FAMS2.indices) for (pi in RGB_PALS.indices) { ids.add(412 + f * 25 + pi); names.add("${RGB_PALS[pi].first} · ${RGB_FAMS2[f]}"); groups.add(RGB_FAMS2[f]) }
     return Triple(ids.toIntArray(), names, groups)
 }
 private val LENS_LIST = buildLensList()
@@ -761,6 +846,7 @@ fun drawLenses(p: Painter, env: Env, position: Int) {
                 drawVehicle(p, env, n, style - 180, { back -> val a = a0 - dir * back / rr; floatArrayOf(x + cos(a) * rr, y + sin(a) * rr, a + dir * HALF_PI) }, t)
             }
             in 312..411 -> drawRgbRing(p, env, style, x, y, r, n, t, dir)
+            in 412..611 -> drawRgbRing2(p, env, style, x, y, r, n, t, dir)
             in 130..179 -> drawGen2(p, env, style, x, y, r, n, t, dir)
             else -> drawLensExtra(p, env, style, x, y, r, n, t, dir)
         }
