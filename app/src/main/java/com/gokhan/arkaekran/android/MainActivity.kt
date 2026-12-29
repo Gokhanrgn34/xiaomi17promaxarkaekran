@@ -251,13 +251,6 @@ class MainActivity : Activity() {
         column.toggle("24 saat biçimi", "retro.24", "1")
         column.toggle("Tarih satırında saniye ve ilerleme çubuğu", "retro.sn", "1")
         column.button("Retro saati arka ekranda göster") { run("sayfa:retrosaat") }
-        column.title("Kedi ve köpek", 17f)
-        column.choice("Hayvan", "kk.hayvan", 0, listOf("Yalnız kedi", "Yalnız köpek", "Kedi ve köpek birlikte"))
-        column.button("Su samurlarını arka ekranda göster") { run("sayfa:susamuru") }
-        column.choice("Kedinin rengi", "kk.kedi", 0, com.gokhan.arkaekran.core.KediKopekPage.CAT_COLORS)
-        column.choice("Köpeğin rengi", "kk.kopek", 0, com.gokhan.arkaekran.core.KediKopekPage.DOG_COLORS)
-        column.choice("Oda", "kk.sahne", 0, com.gokhan.arkaekran.core.KediKopekPage.SCENES)
-        column.button("Kedi ve köpeği arka ekranda göster") { run("sayfa:kedikopek") }
         column.title("Teleprompter", 17f)
         column.field("Metin", "tele.metin", "Teleprompter metnini uygulamadan Ayarlar bölümüne yazabilirsin. Ekrana dokunursan kayma durur ya da devam eder.", multiline = true)
         column.slider("Kayma hızı", "tele.hiz", 5, 1, 20, "")
