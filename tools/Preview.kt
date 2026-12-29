@@ -356,7 +356,7 @@ fun main(args: Array<String>) {
     shot("tetris", mapOf(), 100)
     run {
         val picks = ArrayList<Int>()
-        for (fam in listOf("Çift halka (RGB)", "Dönen neon tüp (RGB)", "Çift neon tüp (RGB)", "Nefes alan çift halka (RGB)", "Nabız dalgası (RGB)", "Flaş yıldızı (RGB)", "Strobo (RGB)", "Kuyruklu ışık (RGB)")) for (pal in listOf("RGB", "Turkuaz-Pembe"))
+        for (fam in listOf("Çift halka (RGB)", "Dönen neon tüp (RGB)", "Çift neon tüp (RGB)", "Nefes alan çift halka (RGB)", "Nabız dalgası (RGB)", "Flaş parlaması (RGB)", "Strobo (RGB)", "Kuyruklu ışık (RGB)")) for (pal in listOf("RGB", "Turkuaz-Pembe"))
             picks.add(LENS_STYLES.indexOf("$pal · $fam"))
         check(picks.all { it >= 0 } && LENS_STYLES.size == 600 && LENS_GROUPS.size == 600, "yeni süsler listede")
         val sheet = BufferedImage(4 * 488, 4 * 298, BufferedImage.TYPE_INT_RGB)
