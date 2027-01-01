@@ -226,6 +226,7 @@ class MainActivity : Activity() {
         val colors = listOf("Turuncu", "Mavi", "Yeşil", "Mor", "Pembe", "Camgöbeği", "Sarı", "Beyaz")
         column.choice("Tema rengi", "renk", 0, colors) { i -> com.gokhan.arkaekran.core.DigitalClock() to mapOf("renk" to i.toString()) }
         column.title("Kameraların çevresi", 17f)
+        column.toggle("Kamera süsü açık", "lens.acik", "1")
         column.multi("Kamera süsü", "lens.sus", LENS_STYLES, 0, groups = com.gokhan.arkaekran.core.LENS_GROUPS) { i -> Pair(com.gokhan.arkaekran.core.LensPreview(i), emptyMap()) }
         column.choice("Süs ne zaman görünsün", "lens.tam", 0, com.gokhan.arkaekran.core.LENS_MODES)
         column.choice("Üst kamera rengi", "lens.c1", 0, com.gokhan.arkaekran.core.LENS_COLORS) { i -> com.gokhan.arkaekran.core.LensPreview(env.getInt("lens.sus", 0)) to mapOf("lens.c1" to i.toString()) }

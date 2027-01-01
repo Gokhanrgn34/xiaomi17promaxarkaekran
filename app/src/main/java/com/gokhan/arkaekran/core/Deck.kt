@@ -351,10 +351,11 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
         if (inCall) {
             animating = false
             p.save(); p.translate(x, Panel.PAGE_Y); callScreen.draw(p, env); p.restore()
-            drawLenses(p, env, 2)
+            if (env.get("lens.acik", "1") != "0") drawLenses(p, env, 2)
             return
         }
-        val style = pick(env, "lens.sus", LENS_STYLES.size)
+        val lensOn = env.get("lens.acik", "1") != "0"
+        val style = if (lensOn) pick(env, "lens.sus", LENS_STYLES.size) else 0
         lensFps = if (style == 0) 1 else 24
         lensStyle = style
         val covered = !menu && fullScreen(env, current)
