@@ -109,6 +109,8 @@ class AndroidEnv(private val context: Context) : Env, SensorEventListener, Locat
     fun loadProfile(name: String): Int = prefs.getString("profil.$name", null)?.let { importSettings(it) } ?: -1
     fun deleteProfile(name: String) { prefs.edit().remove("profil.$name").apply() }
 
+    fun remove(key: String) { prefs.edit().remove(key).apply() }
+
     override fun put(key: String, value: String) {
         if (prefs.getString(key, null) != value) prefs.edit().putString(key, value).apply()
     }
