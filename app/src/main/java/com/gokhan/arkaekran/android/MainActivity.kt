@@ -65,7 +65,7 @@ class MainActivity : Activity() {
     private val sections = listOf(
         "ekran" to "🖥  Ekran ve düzen", "led" to "✨  LED yazı ve efektler", "rutin" to "🔁  Rutin ve otomatik gösteri",
         "guc" to "⏱  Açılma, kapanma, süreler", "sarj" to "🔋  Şarj animasyonları", "bildirim" to "🔔  Bildirim ve arama",
-        "medya" to "🖼  Medya, müzik, hava", "kartim" to "🪪  Kartım: QR ve acil bilgi", "uygulama" to "📱  Uygulama yansıtma ve kısayollar",
+        "medya" to "🖼  Medya, müzik, hava", "kartim" to "🪪  Kartım: QR ve acil bilgi", "uygulama" to "📱  Uygulama yansıtma ve kısayollar", "ozel" to "🛠  Spor, kendi saatim, emojim, kutularım",
         "sayfalar" to "🧩  Sayfalar (aç / kapat)", "istatistik" to "📊  İstatistik, izinler, hakkında",
     )
 
@@ -127,6 +127,7 @@ class MainActivity : Activity() {
             when (name) {
                 "ekran" -> screenSection()
                 "led" -> ledSection()
+                "ozel" -> customSection()
                 "rutin" -> routineSection()
                 "guc" -> powerSection()
                 "sarj" -> chargeSection()
@@ -252,6 +253,9 @@ class MainActivity : Activity() {
         column.choice("Pil tasarruf modu", "pil.mod", 0, listOf("Kapalı", "Açık (animasyon yavaşlar)", "Otomatik (pil azalınca)"))
         column.choice("Tasarruftayken en çok kare/saniye", "pil.fps", 0, listOf("10", "15", "20", "30"))
         column.choice("Otomatik mod pil eşiği", "pil.esik", 2, listOf("%10", "%15", "%20", "%30", "%40"))
+        column.title("Tema paketleri", 17f)
+        column.title("Tek dokunuşla tema rengi, kamera süsü, hava teması, duvar kâğıdı, ambiyans ve kendi saatimin renklerini birlikte değiştirir. İstersen sonra tek tek değiştirebilirsin. Önce “Ayar profilleri”nden şimdiki ayarlarını kaydetmeni öneririm.", 13f)
+        column.button("Tema paketi seç") { themePackDialog() }
         column.title("Tema", 17f)
         val colors = listOf("Turuncu", "Mavi", "Yeşil", "Mor", "Pembe", "Camgöbeği", "Sarı", "Beyaz")
         column.choice("Tema rengi", "renk", 0, colors) { i -> com.gokhan.arkaekran.core.DigitalClock() to mapOf("renk" to i.toString()) }
@@ -295,6 +299,83 @@ class MainActivity : Activity() {
         column.button("Kayıtlı araç konumunu sil") { env.put("park.lat", ""); env.put("park.lon", "") }
         column.button("Araç konumunu arka ekranda göster") { run("sayfa:park") }
     }
+
+    private fun themePackDialog() {
+        fun lens(key: String) = com.gokhan.arkaekran.core.LENS_STYLES.indexOfFirst { it.contains(key) }.coerceAtLeast(0)
+        fun wall(n: String) = com.gokhan.arkaekran.core.LiveWallpaper.NAMES.indexOf(n).coerceAtLeast(0)
+        fun amb(n: String) = com.gokhan.arkaekran.core.AmbientLights.NAMES.indexOf(n).coerceAtLeast(0)
+        class Pack(val name: String, val values: Map<String, Int>)
+        val packs = listOf(
+            Pack("Neon gece", mapOf("renk" to 5, "lens.sus" to lens("Neon tüp (RGB)"), "hava.tema" to 1, "duvar.stil" to wall("Mor gece · Şehir ışıkları"), "ambiyans.stil" to amb("Mor gece · Disko"), "oc.renk1" to 5, "oc.renk2" to 4, "oc.cerceve" to 4, "oc.arka" to 3)),
+            Pack("Gün batımı", mapOf("renk" to 0, "lens.sus" to lens("Nefes alan halka (RGB)"), "hava.tema" to 4, "duvar.stil" to wall("Gün batımı · Kum tepeleri"), "ambiyans.stil" to amb("Gün batımı · Aurora şeridi"), "oc.renk1" to 0, "oc.renk2" to 4, "oc.cerceve" to 1, "oc.arka" to 1)),
+            Pack("Orman", mapOf("renk" to 2, "lens.sus" to lens("Parlayan halka (RGB)"), "hava.tema" to 4, "duvar.stil" to wall("Orman · Ateş böcekleri"), "ambiyans.stil" to amb("Orman · Mum ışığı"), "oc.renk1" to 2, "oc.renk2" to 6, "oc.cerceve" to 2, "oc.arka" to 2)),
+            Pack("Okyanus", mapOf("renk" to 1, "lens.sus" to lens("Çift halka"), "hava.tema" to 4, "duvar.stil" to wall("Okyanus · Dalgalanan su"), "ambiyans.stil" to amb("Okyanus · Dalga"), "oc.renk1" to 5, "oc.renk2" to 1, "oc.cerceve" to 4, "oc.arka" to 1)),
+            Pack("Ateş", mapOf("renk" to 0, "lens.sus" to lens("Flaş"), "hava.tema" to 2, "duvar.stil" to wall("Ateş · Lav lambası"), "ambiyans.stil" to amb("Ateş · Ateş"), "oc.renk1" to 6, "oc.renk2" to 0, "oc.cerceve" to 3, "oc.arka" to 0)),
+            Pack("Uzay", mapOf("renk" to 3, "lens.sus" to lens("Dönen neon tüp"), "hava.tema" to 4, "duvar.stil" to wall("Mor gece · Galaksi"), "ambiyans.stil" to amb("Mor gece · Gezen spot"), "oc.renk1" to 3, "oc.renk2" to 5, "oc.cerceve" to 0, "oc.arka" to 2)),
+            Pack("Sade beyaz", mapOf("renk" to 7, "lens.sus" to 0, "hava.tema" to 3, "duvar.stil" to wall("Okyanus · Kutup ışığı"), "ambiyans.stil" to amb("Okyanus · Sinema kenarı"), "oc.renk1" to 7, "oc.renk2" to 7, "oc.cerceve" to 0, "oc.arka" to 0)),
+            Pack("Parti", mapOf("renk" to 4, "lens.sus" to lens("Strobo"), "hava.tema" to 1, "duvar.stil" to wall("Mor gece · Dönen çokgenler"), "ambiyans.stil" to amb("Mor gece · Bas flaşı"), "oc.renk1" to 4, "oc.renk2" to 5, "oc.cerceve" to 4, "oc.arka" to 3)),
+        )
+        AlertDialog.Builder(this).setTitle("Tema paketi").setItems(packs.map { it.name }.toTypedArray()) { _, i ->
+            val pack = packs[i]
+            AlertDialog.Builder(this).setTitle(pack.name).setMessage("Tema rengi, kamera süsü, hava teması, duvar kâğıdı, ambiyans ve kendi saatimin renkleri bu pakete göre değişecek. Uygulansın mı?")
+                .setPositiveButton("Uygula") { _, _ ->
+                    for ((k, v) in pack.values) env.putInt(k, v)
+                    for (k in listOf("lens.sus", "duvar.stil", "ambiyans.stil")) env.putInt("$k.mod", 0)
+                    env.put("lens.acik", "1")
+                    toast("“${pack.name}” uygulandı"); recreate()
+                }.setNegativeButton("Vazgeç", null).show()
+        }.show()
+    }
+
+    private fun customSection() {
+        column.title("Spor sayfası", 17f)
+        column.title("Adım sayısı telefonun sensöründen gelir. Nabız ve oksijen gibi saat verilerini okuyamıyorum (Samsung Sağlık / Health Connect bağlantısı gerekir), bu yüzden onları eklemedim. Gösterilecek kutuları işaretle:", 13f)
+        val tiles = com.gokhan.arkaekran.core.SportPage.TILES
+        val cur = env.get("spor.goster", "0,1,2,4").split(',').mapNotNull { it.toIntOrNull() }.toMutableSet()
+        for ((i, name) in tiles.withIndex()) {
+            val box = CheckBox(this); box.text = name; box.setTextColor(0xFFF5F5F7.toInt()); box.isChecked = i in cur
+            box.setOnCheckedChangeListener { _, on -> if (on) cur.add(i) else cur.remove(i); env.put("spor.goster", cur.sorted().joinToString(",")) }
+            column.addView(box)
+        }
+        column.picker("Günlük adım hedefi", "spor.hedef", listOf(5000, 7500, 10000, 12500, 15000, 20000), { "$it adım" }, 10000)
+        column.button("Spor sayfasını arka ekranda göster") { run("sayfa:spor") }
+
+        column.title("Kendi saatimi tasarla", 17f)
+        column.preview("ozelsaat")
+        column.choice("Saat türü", "oc.tur", 0, com.gokhan.arkaekran.core.CustomClock.KINDS)
+        column.choice("Yazı biçimi (dijitalde)", "oc.font", 0, FONTS) { i -> com.gokhan.arkaekran.core.CustomClock() to mapOf("oc.font" to i.toString(), "oc.tur" to "0") }
+        column.choice("Ana renk", "oc.renk1", 0, COLORS8) { i -> com.gokhan.arkaekran.core.CustomClock() to mapOf("oc.renk1" to i.toString()) }
+        column.choice("İkinci renk", "oc.renk2", 5, COLORS8) { i -> com.gokhan.arkaekran.core.CustomClock() to mapOf("oc.renk2" to i.toString()) }
+        column.choice("Çerçeve", "oc.cerceve", 0, com.gokhan.arkaekran.core.CustomClock.FRAMES) { i -> com.gokhan.arkaekran.core.CustomClock() to mapOf("oc.cerceve" to i.toString()) }
+        column.choice("Arka plan", "oc.arka", 0, com.gokhan.arkaekran.core.CustomClock.BACKS) { i -> com.gokhan.arkaekran.core.CustomClock() to mapOf("oc.arka" to i.toString()) }
+        column.slider("Yazı büyüklüğü", "oc.boyut", 100, 60, 130, "%")
+        column.toggle("Tarih göster", "oc.tarih", "1")
+        column.toggle("Saniye göster", "oc.saniye", "1")
+        column.toggle("24 saat biçimi", "oc.24", "1")
+        column.toggle("Parıltı", "oc.parilti", "1")
+        column.button("Kendi saatimi arka ekranda göster") { run("sayfa:ozelsaat") }
+
+        column.title("Kendi emojim", 17f)
+        column.title("İstediğin emojileri ya da kısa yazıları boşlukla ayırarak yaz (ör. 🐱 ❤️ MERHABA). Arka ekranda dokunursan saçılırlar.", 13f)
+        column.field("Emojilerim", "ke.metin", "😀 ❤️ ✨ 🚀")
+        column.choice("Animasyon", "ke.anim", 0, com.gokhan.arkaekran.core.MyEmoji.ANIMS) { i -> com.gokhan.arkaekran.core.MyEmoji() to mapOf("ke.anim" to i.toString()) }
+        column.slider("Boyut", "ke.boyut", 90, 40, 200, "")
+        column.slider("Adet", "ke.adet", 12, 1, 40, "")
+        column.slider("Hız", "ke.hiz", 3, 1, 8, "")
+        column.choice("Arka plan", "ke.arka", 0, listOf("Siyah") + COLORS8)
+        column.button("Emojimi arka ekranda göster") { run("sayfa:kendiemoji") }
+
+        column.title("Kendi kutularım (widget oluşturucu)", 17f)
+        column.title("Düzeni seç, sonra her kutunun içeriğini seç. Arka ekranda bir kutuya dokunursan içeriği sıradakine geçer (kronometre hariç).", 13f)
+        column.preview("widget")
+        column.choice("Düzen", "wg.duzen", 0, com.gokhan.arkaekran.core.WidgetBuilder.LAYOUTS) { i -> com.gokhan.arkaekran.core.WidgetBuilder() to mapOf("wg.duzen" to i.toString()) }
+        for (i in 0 until 6) column.choice("Kutu ${i + 1}", "wg.k$i", i, com.gokhan.arkaekran.core.WidgetBuilder.TYPES)
+        column.field("Notum (“Notum” kutusunda görünür)", "wg.not", "Notunu buraya yaz")
+        column.toggle("Kutular farklı renkte olsun", "wg.renkli", "1")
+        column.button("Kutularımı arka ekranda göster") { run("sayfa:widget") }
+    }
+
+    private val COLORS8 = listOf("Turuncu", "Mavi", "Yeşil", "Mor", "Pembe", "Camgöbeği", "Sarı", "Beyaz")
 
     private fun ledSection() {
         val preview = column.preview("led")
