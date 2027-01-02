@@ -458,6 +458,7 @@ class MainActivity : Activity() {
     }
 
     private fun powerSection() {
+        schedulerBlock()
         column.toggle("Arka ekran hep açık kalsın (pil harcar)", "acik", "0")
         column.picker("Dokunulmazsa kapansın", "ekran.sure", listOf(0, 10, 30, 60, 120, 300, 600, 1800), { time(it, "Kapanmasın") }, 0)
         column.picker("“Gönder” dedikten sonra gecikmeli aç", "ekran.gecikme", listOf(0, 3, 5, 10, 30, 60), { time(it, "Hemen") }, 0)
@@ -593,7 +594,6 @@ class MainActivity : Activity() {
     }
 
     private fun appsSection() {
-        schedulerBlock()
         column.title("Uygulamayı arka ekrana almak Shizuku ister ve HyperOS sürümüne göre değişebilir.", 13f)
         column.button("Mini başlatıcıyı arka ekranda aç", env.accent) { run("sayfa:launcher") }
         column.button("Son uygulama açma günlüğü (sorun olursa bana gönder)") {
