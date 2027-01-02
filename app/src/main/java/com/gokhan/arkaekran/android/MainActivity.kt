@@ -355,15 +355,13 @@ class MainActivity : Activity() {
         column.toggle("Parıltı", "oc.parilti", "1")
         column.button("Kendi saatimi arka ekranda göster") { run("sayfa:ozelsaat") }
 
-        column.title("Kendi emojim", 17f)
-        column.title("İstediğin emojileri ya da kısa yazıları boşlukla ayırarak yaz (ör. 🐱 ❤️ MERHABA). Arka ekranda dokunursan saçılırlar.", 13f)
-        column.field("Emojilerim", "ke.metin", "😀 ❤️ ✨ 🚀")
-        column.choice("Animasyon", "ke.anim", 0, com.gokhan.arkaekran.core.MyEmoji.ANIMS) { i -> com.gokhan.arkaekran.core.MyEmoji() to mapOf("ke.anim" to i.toString()) }
-        column.slider("Boyut", "ke.boyut", 90, 40, 200, "")
-        column.slider("Adet", "ke.adet", 12, 1, 40, "")
-        column.slider("Hız", "ke.hiz", 3, 1, 8, "")
-        column.choice("Arka plan", "ke.arka", 0, listOf("Siyah") + COLORS8)
-        column.button("Emojimi arka ekranda göster") { run("sayfa:kendiemoji") }
+        column.title("Kendi avatarım", 17f)
+        column.title("Yüzünü, saçını, gözlerini, aksesuarlarını seçerek kendi çizgi avatarını yap. Arka ekranda dokunursan gülümser, şaşırır, göz kırpar, kalp gözlü olur ya da dil çıkarır; telefonu yatırınca bakışı takip eder. Her listede avatarın hareketli önizlemesi görünür.", 13f)
+        column.preview("avatar")
+        val A = com.gokhan.arkaekran.core.AvatarPage
+        for ((label, key, opts) in A.PARTS) column.choice(label, key, A.defaults[key] ?: 0, opts) { i -> com.gokhan.arkaekran.core.AvatarPage() to mapOf(key to i.toString()) }
+        column.button("🎲  Rastgele avatar", env.accent) { for ((_, key, opts) in A.PARTS) env.putInt(key, opts.indices.random()); recreate() }
+        column.button("Avatarımı arka ekranda göster") { run("sayfa:avatar") }
 
         column.title("Kendi kutularım (widget oluşturucu)", 17f)
         column.title("Düzeni seç, sonra her kutunun içeriğini seç. Arka ekranda bir kutuya dokunursan içeriği sıradakine geçer (kronometre hariç).", 13f)

@@ -169,67 +169,6 @@ class CustomClock : Page("ozelsaat", "Kendi Saatim", "Saat") {
     }
 }
 
-/** Kendi emojim: yazdığın emoji veya kısa yazılar seçtiğin animasyonla hareket eder. */
-class MyEmoji : Page("kendiemoji", "Kendi Emojim", "LED") {
-    override val fps get() = 40
-    override val full get() = true
-    private val bursts = ArrayList<FloatArray>()
-
-    companion object {
-        val ANIMS = listOf("Zıplayan", "Yağmur gibi düşen", "Yükselen balonlar", "Dönen halka", "Dalga", "Dolaşan", "Kalp atışı", "Ortadan saçılan")
-    }
-
-    private fun items(env: Env): List<String> {
-        val raw = env.get("ke.metin", "😀 ❤️ ✨ 🚀")
-        val parts = raw.split(' ', '|', ',').map { it.trim() }.filter { it.isNotEmpty() }
-        return parts.ifEmpty { listOf("😀") }
-    }
-
-    override fun tap(x: Float, y: Float, env: Env) {
-        env.vibrate(15)
-        for (i in 0 until 14) bursts.add(floatArrayOf(x, y, (noise(i, env.uptime().toInt()) - 0.5f) * 520f, -140f - noise(i, 3) * 300f, env.uptime().toFloat(), (i % 5).toFloat()))
-        if (bursts.size > 80) bursts.subList(0, bursts.size - 80).clear()
-    }
-
-    override fun draw(p: Painter, env: Env) {
-        val t = env.uptime() / 1000f
-        val list = items(env)
-        val size = env.getInt("ke.boyut", 90).toFloat()
-        val count = env.getInt("ke.adet", 12).coerceIn(1, 40)
-        val speed = env.getInt("ke.hiz", 3).coerceIn(1, 8) / 3f
-        val anim = env.getInt("ke.anim", 0).mod(ANIMS.size)
-        val back = env.getInt("ke.arka", 0)
-        val bc = if (back == 0) 0 else colorOf(back - 1)
-        val bgc = (0xFF shl 24) or (((bc shr 16) and 255) / 5 shl 16) or (((bc shr 8) and 255) / 5 shl 8) or ((bc and 255) / 5)
-        p.rect(0f, 0f, vw, vh, bgc)
-        val cx = inset + (vw - inset) / 2; val cy = vh / 2
-        val areaW = vw - inset
-        for (i in 0 until count) {
-            val e = list[i % list.size]
-            val s = size * (0.6f + 0.6f * noise(i, 1))
-            val ph = noise(i) * 6.28f
-            var x = cx; var y = cy; var sc = 1f
-            when (anim) {
-                0 -> { x = inset + areaW * (0.08f + 0.84f * noise(i, 2)); val b = abs(sin(t * 2.2f * speed + ph)); y = vh - s * 0.6f - b * (vh * 0.7f) }
-                1 -> { x = inset + areaW * noise(i, 2); y = ((t * 120f * speed * (0.6f + noise(i, 3)) + noise(i) * vh * 2) % (vh + 2 * s)) - s }
-                2 -> { x = inset + areaW * noise(i, 2) + sin(t * speed + ph) * 30f; y = vh + s - ((t * 90f * speed * (0.6f + noise(i, 3)) + noise(i) * vh * 2) % (vh + 2 * s)) }
-                3 -> { val a = t * 0.9f * speed + i * 2 * PI.toFloat() / count; x = cx + cos(a) * areaW * 0.36f; y = cy + sin(a) * vh * 0.36f }
-                4 -> { x = inset + areaW * (i + 0.5f) / count; y = cy + sin(t * 2.4f * speed + i * 0.6f) * vh * 0.3f }
-                5 -> { x = cx + sin(t * 0.5f * speed + ph) * areaW * 0.4f * noise(i, 2) * 1.3f; y = cy + cos(t * 0.43f * speed + ph * 1.3f) * vh * 0.38f }
-                6 -> { val a = i * 2.4f; val rr = 40f + (i / 3) * 0 + 150f * noise(i, 2); x = cx + cos(a) * rr * 1.8f; y = cy + sin(a) * rr; sc = 0.8f + 0.4f * abs(sin(t * 3f * speed + ph)) }
-                else -> { val k = (t * 0.45f * speed + noise(i)) % 1f; val a = noise(i, 2) * 6.28f; x = cx + cos(a) * k * areaW * 0.55f; y = cy + sin(a) * k * vh * 0.6f; sc = 0.3f + k }
-            }
-            p.text(e, x, y, s * sc, Col.WHITE)
-        }
-        val now = env.uptime().toFloat()
-        bursts.removeAll { now - it[4] > 1400f }
-        for (b in bursts) {
-            val k = (now - b[4]) / 1000f
-            p.text(list[b[5].toInt() % list.size], b[0] + b[2] * k, b[1] + b[3] * k + 520f * k * k, size * 0.7f, Col.alpha(Col.WHITE, 1f - k / 1.4f))
-        }
-    }
-}
-
 /** Kendi kutularını seç: düzen ve her kutunun türü ayarlardan, dokununca da değişir. */
 class WidgetBuilder : Page("widget", "Kendi Kutularım", "Araçlar") {
     override val fps get() = 5
