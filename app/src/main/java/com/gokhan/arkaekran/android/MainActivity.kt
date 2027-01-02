@@ -65,7 +65,7 @@ class MainActivity : Activity() {
     private val sections = listOf(
         "ekran" to "🖥  Ekran ve düzen", "led" to "✨  LED yazı ve efektler", "rutin" to "🔁  Rutin ve otomatik gösteri",
         "guc" to "⏱  Açılma, kapanma, süreler", "sarj" to "🔋  Şarj animasyonları", "bildirim" to "🔔  Bildirim ve arama",
-        "medya" to "🖼  Medya, müzik, hava", "kartim" to "🪪  Kartım: QR ve acil bilgi", "uygulama" to "📱  Uygulama yansıtma ve kısayollar", "ozel" to "🛠  Kendi saatim ve avatarım",
+        "medya" to "🖼  Medya, müzik, hava", "kartim" to "🪪  Kartım: QR ve acil bilgi", "uygulama" to "📱  Uygulama yansıtma ve kısayollar",
         "sayfalar" to "🧩  Sayfalar (aç / kapat)", "istatistik" to "📊  İstatistik, izinler, hakkında",
     )
 
@@ -127,7 +127,6 @@ class MainActivity : Activity() {
             when (name) {
                 "ekran" -> screenSection()
                 "led" -> ledSection()
-                "ozel" -> customSection()
                 "rutin" -> routineSection()
                 "guc" -> powerSection()
                 "sarj" -> chargeSection()
@@ -254,7 +253,7 @@ class MainActivity : Activity() {
         column.choice("Tasarruftayken en çok kare/saniye", "pil.fps", 0, listOf("10", "15", "20", "30"))
         column.choice("Otomatik mod pil eşiği", "pil.esik", 2, listOf("%10", "%15", "%20", "%30", "%40"))
         column.title("Tema paketleri", 17f)
-        column.title("Tek dokunuşla tema rengi, kamera süsü, hava teması ve kendi saatimin renklerini birlikte değiştirir. “Varsayılan” hepsini ilk haline döndürür. İstersen sonra tek tek değiştirebilirsin. Önce “Ayar profilleri”nden şimdiki ayarlarını kaydetmeni öneririm.", 13f)
+        column.title("Tek dokunuşla tema rengi, kamera süsü ve hava temasını birlikte değiştirir. “Varsayılan” hepsini ilk haline döndürür. İstersen sonra tek tek değiştirebilirsin. Önce “Ayar profilleri”nden şimdiki ayarlarını kaydetmeni öneririm.", 13f)
         column.button("Tema paketi seç") { themePackDialog() }
         column.title("Tema", 17f)
         val colors = listOf("Turuncu", "Mavi", "Yeşil", "Mor", "Pembe", "Camgöbeği", "Sarı", "Beyaz")
@@ -352,21 +351,21 @@ class MainActivity : Activity() {
         class Pack(val name: String, val values: Map<String, Int>, val reset: Boolean = false)
         val packs = listOf(
             Pack("Varsayılan (fabrika görünümü)", emptyMap(), reset = true),
-            Pack("Neon gece", mapOf("renk" to 5, "lens.sus" to lens("Neon tüp (RGB)"), "hava.tema" to 1, "oc.renk1" to 5, "oc.renk2" to 4, "oc.cerceve" to 4, "oc.arka" to 3)),
-            Pack("Gün batımı", mapOf("renk" to 0, "lens.sus" to lens("Nefes alan halka (RGB)"), "hava.tema" to 4, "oc.renk1" to 0, "oc.renk2" to 4, "oc.cerceve" to 1, "oc.arka" to 1)),
-            Pack("Orman", mapOf("renk" to 2, "lens.sus" to lens("Parlayan halka (RGB)"), "hava.tema" to 4, "oc.renk1" to 2, "oc.renk2" to 6, "oc.cerceve" to 2, "oc.arka" to 2)),
-            Pack("Okyanus", mapOf("renk" to 1, "lens.sus" to lens("Çift halka"), "hava.tema" to 4, "oc.renk1" to 5, "oc.renk2" to 1, "oc.cerceve" to 4, "oc.arka" to 1)),
-            Pack("Ateş", mapOf("renk" to 0, "lens.sus" to lens("Flaş"), "hava.tema" to 2, "oc.renk1" to 6, "oc.renk2" to 0, "oc.cerceve" to 3, "oc.arka" to 0)),
-            Pack("Uzay", mapOf("renk" to 3, "lens.sus" to lens("Dönen neon tüp"), "hava.tema" to 4, "oc.renk1" to 3, "oc.renk2" to 5, "oc.cerceve" to 0, "oc.arka" to 2)),
-            Pack("Sade beyaz", mapOf("renk" to 7, "lens.sus" to 0, "hava.tema" to 3, "oc.renk1" to 7, "oc.renk2" to 7, "oc.cerceve" to 0, "oc.arka" to 0)),
-            Pack("Parti", mapOf("renk" to 4, "lens.sus" to lens("Strobo"), "hava.tema" to 1, "oc.renk1" to 4, "oc.renk2" to 5, "oc.cerceve" to 4, "oc.arka" to 3)),
+            Pack("Neon gece", mapOf("renk" to 5, "lens.sus" to lens("Neon tüp (RGB)"), "hava.tema" to 1)),
+            Pack("Gün batımı", mapOf("renk" to 0, "lens.sus" to lens("Nefes alan halka (RGB)"), "hava.tema" to 4)),
+            Pack("Orman", mapOf("renk" to 2, "lens.sus" to lens("Parlayan halka (RGB)"), "hava.tema" to 4)),
+            Pack("Okyanus", mapOf("renk" to 1, "lens.sus" to lens("Çift halka"), "hava.tema" to 4)),
+            Pack("Ateş", mapOf("renk" to 0, "lens.sus" to lens("Flaş"), "hava.tema" to 2)),
+            Pack("Uzay", mapOf("renk" to 3, "lens.sus" to lens("Dönen neon tüp"), "hava.tema" to 4)),
+            Pack("Sade beyaz", mapOf("renk" to 7, "lens.sus" to 0, "hava.tema" to 3)),
+            Pack("Parti", mapOf("renk" to 4, "lens.sus" to lens("Strobo"), "hava.tema" to 1)),
         )
         AlertDialog.Builder(this).setTitle("Tema paketi").setItems(packs.map { it.name }.toTypedArray()) { _, i ->
             val pack = packs[i]
-            AlertDialog.Builder(this).setTitle(pack.name).setMessage("Tema rengi, kamera süsü, hava teması ve kendi saatimin renkleri bu pakete göre değişecek. Uygulansın mı?")
+            AlertDialog.Builder(this).setTitle(pack.name).setMessage("Tema rengi, kamera süsü ve hava teması bu pakete göre değişecek. Uygulansın mı?")
                 .setPositiveButton("Uygula") { _, _ ->
                     if (pack.reset) {
-                        val keys = listOf("renk", "lens.sus", "lens.sus.mod", "lens.acik", "lens.ses", "hava.tema", "oc.tur", "oc.font", "oc.renk1", "oc.renk2", "oc.cerceve", "oc.arka", "oc.boyut", "oc.tarih", "oc.saniye", "oc.24", "oc.parilti")
+                        val keys = listOf("renk", "lens.sus", "lens.sus.mod", "lens.acik", "lens.ses", "hava.tema")
                         for (k in keys) env.remove(k)
                     } else {
                         for ((k, v) in pack.values) env.putInt(k, v)
@@ -377,39 +376,6 @@ class MainActivity : Activity() {
                 }.setNegativeButton("Vazgeç", null).show()
         }.show()
     }
-
-    private fun customSection() {
-        column.title("Kendi saatimi tasarla", 17f)
-        column.preview("ozelsaat")
-        column.choice("Saat türü", "oc.tur", 0, com.gokhan.arkaekran.core.CustomClock.KINDS)
-        column.choice("Yazı biçimi (dijitalde)", "oc.font", 0, FONTS) { i -> com.gokhan.arkaekran.core.CustomClock() to mapOf("oc.font" to i.toString(), "oc.tur" to "0") }
-        column.choice("Ana renk", "oc.renk1", 0, COLORS8) { i -> com.gokhan.arkaekran.core.CustomClock() to mapOf("oc.renk1" to i.toString()) }
-        column.choice("İkinci renk", "oc.renk2", 5, COLORS8) { i -> com.gokhan.arkaekran.core.CustomClock() to mapOf("oc.renk2" to i.toString()) }
-        column.choice("Çerçeve", "oc.cerceve", 0, com.gokhan.arkaekran.core.CustomClock.FRAMES) { i -> com.gokhan.arkaekran.core.CustomClock() to mapOf("oc.cerceve" to i.toString()) }
-        column.choice("Arka plan", "oc.arka", 0, com.gokhan.arkaekran.core.CustomClock.BACKS) { i -> com.gokhan.arkaekran.core.CustomClock() to mapOf("oc.arka" to i.toString()) }
-        column.slider("Yazı büyüklüğü", "oc.boyut", 100, 60, 130, "%")
-        column.toggle("Tarih göster", "oc.tarih", "1")
-        column.toggle("Saniye göster", "oc.saniye", "1")
-        column.toggle("24 saat biçimi", "oc.24", "1")
-        column.toggle("Parıltı", "oc.parilti", "1")
-        column.button("Kendi saatimi arka ekranda göster") { run("sayfa:ozelsaat") }
-
-        column.title("Kendi avatarım", 17f)
-        column.title("Yüzünü, saçını, gözlerini, aksesuarlarını seçerek kendi çizgi avatarını yap. Arka ekranda dokunursan gülümser, şaşırır, göz kırpar, kalp gözlü olur ya da dil çıkarır; telefonu yatırınca bakışı takip eder. Her listede avatarın hareketli önizlemesi görünür.", 13f)
-        column.preview("avatar")
-        val A = com.gokhan.arkaekran.core.AvatarPage
-        for ((label, key, opts) in A.PARTS) column.choice(label, key, A.defaults[key] ?: 0, opts) { i -> com.gokhan.arkaekran.core.AvatarPage() to mapOf(key to i.toString()) }
-        column.title("Fotoğrafımdan avatar", 15f)
-        column.title("Bir fotoğraf seç: yüzü bulup çizgi film tarzında yüksek çözünürlüklü avatar yapar, ten/saç/göz rengini ve sakalı çizim avatara da aktarır. Tek yüzün net göründüğü, önden çekilmiş, aydınlık bir fotoğraf en iyi sonucu verir. Fotoğraf telefondan çıkmaz.", 13f)
-        column.button("📷  Fotoğraf seç ve avatarımı oluştur") {
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), AVATAR)
-        }
-        column.choice("Avatar türü", "av.mod", 0, listOf("Çizim avatar (parça parça)", "Çizgi film fotoğraf avatarı", "Gerçek fotoğraf (çerçeveli)"))
-        column.button("🎲  Rastgele avatar", env.accent) { for ((_, key, opts) in A.PARTS) env.putInt(key, opts.indices.random()); recreate() }
-        column.button("Avatarımı arka ekranda göster") { run("sayfa:avatar") }
-    }
-
-    private val COLORS8 = listOf("Turuncu", "Mavi", "Yeşil", "Mor", "Pembe", "Camgöbeği", "Sarı", "Beyaz")
 
     private fun ledSection() {
         val preview = column.preview("led")
@@ -748,22 +714,6 @@ class MainActivity : Activity() {
             val n = if (text == null) -1 else env.importSettings(text)
             toast(if (n < 0) "Bu bir Arka Ekran yedeği değil" else "$n ayar geri yüklendi")
             if (n >= 0) recreate()
-            return
-        }
-        if (requestCode == AVATAR && resultCode == RESULT_OK) {
-            val uri = data?.data ?: return
-            toast("Avatar hazırlanıyor, birkaç saniye sürer…")
-            Thread {
-                val r = runCatching { AvatarMaker.build(this, uri) { env.getInt(it, 0) } }
-                runOnUiThread {
-                    val res = r.getOrNull()
-                    if (res == null) { toast("Fotoğraf işlenemedi"); return@runOnUiThread }
-                    for ((k, v) in res.settings) env.putInt(k, v)
-                    env.put("av.foto.var", "1"); env.putInt("av.mod", 1)
-                    val tail = if (res.faceFound) res.notes.joinToString(", ") else "yüz bulunamadı, fotoğrafı ortadan kırptım; ayarlar değişmedi"
-                    AlertDialog.Builder(this).setTitle("Avatarın hazır").setMessage("Avatar türü “Çizgi film fotoğraf avatarı” oldu. Çizim avatara aktarılanlar: $tail.\n\nİstersen “Avatar türü”nden gerçek fotoğrafı ya da çizim avatarı seçebilirsin.").setPositiveButton("Tamam") { _, _ -> recreate() }.show()
-                }
-            }.start()
             return
         }
         if (requestCode != PICK || resultCode != RESULT_OK || data == null) return
@@ -1158,6 +1108,5 @@ class MainActivity : Activity() {
         const val PICK = 3
         const val BACKUP = 4
         const val RESTORE = 5
-        const val AVATAR = 6
     }
 }

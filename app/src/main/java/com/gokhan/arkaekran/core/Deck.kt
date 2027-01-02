@@ -32,7 +32,6 @@ fun allPages(): List<Page> = listOf(
     Eyes(), Pet(),
     Teleprompter(), FlipClock(), ParkPage(),
     Marquee(), Matrix(), Starfield(), Fireworks(), Aquarium(), Waves(), Breathing(),
-    CustomClock(), AvatarPage(),
 )
 
 /** Arka panel: 976×596; soldaki bölümde iki kamera durur. */
