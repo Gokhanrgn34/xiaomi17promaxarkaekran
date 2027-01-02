@@ -25,7 +25,7 @@ class WeatherPage : Page("hava", "Hava Durumu", "Canlı") {
             else -> 2
         }
         val NAMES = listOf("Açık", "Parçalı bulutlu", "Bulutlu", "Sisli", "Yağmurlu", "Karlı", "Fırtınalı")
-        val THEMES = listOf("Gerçekçi", "Neon", "Çizgi film", "Sade")
+        val THEMES = listOf("Gerçekçi", "Neon", "Çizgi film", "Sade", "Sinematik (yeni, daha gerçekçi)")
     }
 
     private fun mix(a: Int, b: Int, k: Float): Int {
@@ -64,13 +64,14 @@ class WeatherPage : Page("hava", "Hava Durumu", "Canlı") {
         val preview = env.getInt("hava.onizle", -1)
         val kind = if (preview >= 0) preview else w?.let { kind(it.code) } ?: 1
         val day = w?.day ?: true
-        val theme = env.getInt("hava.tema", 0).mod(THEMES.size)
+        val theme = env.getInt("hava.tema", 4).mod(THEMES.size)
         val tilt = env.tilt()?.first?.coerceIn(-40f, 40f) ?: 0f
         val wind = ((w?.wind ?: 8f) / 40f).coerceIn(0f, 1.2f)
         when (theme) {
             0 -> realistic(p, env, kind, day, wind, tilt)
             1 -> neon(p, env, kind, day, wind, tilt)
             2 -> cartoon(p, env, kind, day, wind, tilt)
+            4 -> CinemaWeather.draw(p, env, vw, vh, kind, day, wind, tilt)
             else -> minimal(p, env, kind, day, wind, tilt)
         }
         overlay(p, env, w, kind, preview >= 0)

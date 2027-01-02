@@ -468,7 +468,7 @@ class MainActivity : Activity() {
         column.title("Hava durumu", 17f)
         column.field("Şehir", "hava.sehir", "İstanbul")
         lateinit var themeButton: Button
-        fun themeText() { themeButton.text = "Hava animasyon teması:  ${com.gokhan.arkaekran.core.WeatherPage.THEMES[env.getInt("hava.tema", 0).mod(com.gokhan.arkaekran.core.WeatherPage.THEMES.size)]}" }
+        fun themeText() { themeButton.text = "Hava animasyon teması:  ${com.gokhan.arkaekran.core.WeatherPage.THEMES[env.getInt("hava.tema", 4).mod(com.gokhan.arkaekran.core.WeatherPage.THEMES.size)]}" }
         themeButton = column.button("") {
             previewDialog("Hava animasyon teması", com.gokhan.arkaekran.core.WeatherPage.THEMES, false, BooleanArray(com.gokhan.arkaekran.core.WeatherPage.THEMES.size),
                 { i -> com.gokhan.arkaekran.core.WeatherPage() to mapOf("hava.tema" to i.toString(), "hava.onizle" to "4") }, { i -> env.putInt("hava.tema", i); themeText() }, {})
