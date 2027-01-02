@@ -787,7 +787,7 @@ private fun drawLensExtra(p: Painter, env: Env, style: Int, x: Float, y: Float, 
 
 fun drawLenses(p: Painter, env: Env, position: Int) {
     drawLensesBase(p, env, position)
-    if (env.get("lens.ses", "0") == "1" && env.get("lens.acik", "1") != "0") soundRings(p, env)
+    if (env.get("lens.ses", "0") == "1" && lensEnabled(env)) soundRings(p, env)
 }
 
 /** "Sese tepki ver" açıkken seçili süsün üstüne müziğin ritmiyle atan halkalar. */

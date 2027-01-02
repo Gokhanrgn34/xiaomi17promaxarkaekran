@@ -45,6 +45,9 @@ import com.gokhan.arkaekran.core.Led
 import com.gokhan.arkaekran.core.LedLights
 import com.gokhan.arkaekran.core.LedStudio
 import com.gokhan.arkaekran.core.MusicShow
+import com.gokhan.arkaekran.core.PLAN_LENS
+import com.gokhan.arkaekran.core.PLAN_SCREEN
+import com.gokhan.arkaekran.core.TimePlan
 import com.gokhan.arkaekran.core.TRANSITIONS
 import com.gokhan.arkaekran.core.allPages
 import com.gokhan.arkaekran.core.getInt
@@ -299,51 +302,36 @@ class MainActivity : Activity() {
         column.button("Araç konumunu arka ekranda göster") { run("sayfa:park") }
     }
 
-    private fun schedulerBlock() {
-        column.title("Uygulama zamanlayıcı", 17f)
-        column.title("Seçtiğin uygulamayı belirli saatte başlat, durdur ya da başlatıp birkaç dakika sonra durdur. Komutlar Shizuku ile çalışır, bu yüzden Shizuku açık ve izinli olmalı. Tam saatinde çalışması için alttaki izni ver; vermezsen birkaç dakika sapabilir.", 13f)
-        val rules = AppScheduler.load(env)
-        for ((i, r) in rules.withIndex()) column.button(r.describe()) {
-            AlertDialog.Builder(this).setTitle(r.label).setItems(arrayOf(if (r.on) "Kapat" else "Aç", "Şimdi dene", "Sil")) { _, a ->
-                val list = rules.toMutableList()
-                when (a) {
-                    0 -> list[i] = AppScheduler.Rule(r.pkg, r.label, r.hour, r.minute, r.act, r.days, r.dur, !r.on)
-                    1 -> AppScheduler.run(this, r, r.act)
-                    else -> list.removeAt(i)
-                }
-                AppScheduler.save(env, list); AppScheduler.schedule(this, env); recreate()
-            }.show()
-        }
-        column.button("＋ Yeni zamanlayıcı kuralı") { newRuleDialog(rules) }
-        column.button("Tam saatinde çalışma izni (Alarmlar ve hatırlatıcılar)") {
-            runCatching { startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).setData(android.net.Uri.parse("package:$packageName"))) }
-        }
+    private fun timePlanBlock() {
+        column.title("Zaman çizelgesi", 17f)
+        column.title("Hangi saatlerde arka ekran çalışsın, hangi saatlerde kamera süsleri görünsün burada belirlersin. Aralık eklemezsen her zaman açık kalır. Gece yarısını geçen aralık olur (ör. 22:00 – 07:00).", 13f)
+        planGroup("Arka ekran çalışsın (dışındaki saatlerde kapanır)", PLAN_SCREEN)
+        planGroup("Kamera süsleri görünsün (dışındaki saatlerde kapalı)", PLAN_LENS)
+        column.title("Arka ekran çizelgesi “Arka ekrana gönder” açıkken çalışır. Aralığa girince ekran açılır, çıkınca kapanır; kapalıyken dokunursan yine açılır.", 13f)
     }
 
-    private fun newRuleDialog(rules: List<AppScheduler.Rule>) {
-        val apps = env.apps()
-        AlertDialog.Builder(this).setTitle("Hangi uygulama?").setItems(apps.map { it.label }.toTypedArray()) { _, ai ->
-            val app = apps[ai]
-            AlertDialog.Builder(this).setTitle(app.label).setItems(arrayOf("Başlat", "Durdur", "Başlat ve süre sonra durdur")) { _, act ->
-                android.app.TimePickerDialog(this, { _, h, m ->
-                    fun finish(dur: Int) {
-                        val names = arrayOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
-                        val on = BooleanArray(7) { true }
-                        AlertDialog.Builder(this).setTitle("Hangi günler?").setMultiChoiceItems(names, on) { _, i, v -> on[i] = v }
-                            .setPositiveButton("Kaydet") { _, _ ->
-                                var mask = 0; for (d in 0..6) if (on[d]) mask = mask or (1 shl d)
-                                if (mask == 0) mask = 127
-                                AppScheduler.save(env, rules + AppScheduler.Rule(app.pkg, app.label, h, m, if (act == 1) 1 else 0, mask, dur, true))
-                                AppScheduler.schedule(this, env); toast("Kural eklendi"); recreate()
-                            }.show()
-                    }
-                    if (act == 2) {
-                        val edit = EditText(this); edit.hint = "Kaç dakika sonra durdurulsun? (ör. 30)"; edit.inputType = android.text.InputType.TYPE_CLASS_NUMBER
-                        AlertDialog.Builder(this).setTitle("Süre").setView(edit).setPositiveButton("Tamam") { _, _ -> finish(edit.text.toString().toIntOrNull()?.coerceIn(1, 1440) ?: 30) }.show()
-                    } else finish(0)
-                }, 8, 0, true).show()
+    private fun planGroup(title: String, key: String) {
+        column.title(title, 15f)
+        val list = TimePlan.load(env, key)
+        for ((i, r) in list.withIndex()) column.button(r.describe()) {
+            AlertDialog.Builder(this).setTitle(r.describe()).setItems(arrayOf("Sil")) { _, _ ->
+                TimePlan.save(env, key, list.toMutableList().also { it.removeAt(i) }); recreate()
             }.show()
-        }.show()
+        }
+        column.button("＋ Saat aralığı ekle") {
+            android.app.TimePickerDialog(this, { _, h1, m1 ->
+                android.app.TimePickerDialog(this, { _, h2, m2 ->
+                    val names = arrayOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+                    val on = BooleanArray(7) { true }
+                    AlertDialog.Builder(this).setTitle("Hangi günler?").setMultiChoiceItems(names, on) { _, i, v -> on[i] = v }
+                        .setPositiveButton("Kaydet") { _, _ ->
+                            var mask = 0; for (d in 0..6) if (on[d]) mask = mask or (1 shl d)
+                            if (mask == 0) mask = 127
+                            TimePlan.save(env, key, list + TimePlan.Range(h1 * 60 + m1, h2 * 60 + m2, mask)); toast("Aralık eklendi"); recreate()
+                        }.show()
+                }, 22, 0, true).apply { setTitle("Bitiş saati") }.show()
+            }, 8, 0, true).apply { setTitle("Başlangıç saati") }.show()
+        }
     }
 
     private fun themePackDialog() {
@@ -458,7 +446,7 @@ class MainActivity : Activity() {
     }
 
     private fun powerSection() {
-        schedulerBlock()
+        timePlanBlock()
         column.toggle("Arka ekran hep açık kalsın (pil harcar)", "acik", "0")
         column.picker("Dokunulmazsa kapansın", "ekran.sure", listOf(0, 10, 30, 60, 120, 300, 600, 1800), { time(it, "Kapanmasın") }, 0)
         column.picker("“Gönder” dedikten sonra gecikmeli aç", "ekran.gecikme", listOf(0, 3, 5, 10, 30, 60), { time(it, "Hemen") }, 0)
@@ -467,9 +455,6 @@ class MainActivity : Activity() {
         column.picker("Açıksa ne kadar kalsın", "kapali.sure", listOf(0, 10, 30, 60, 300, 900), { time(it, "Süresiz") }, 0)
         column.title("Sensör", 17f)
         column.toggle("Telefon düz konunca (arka ekran masaya bakınca) kapat, kaldırınca aç. Müzik veya bildirim gelse de açılmaz", "duz.kapat", "0")
-        column.title("Saat planı (SS:DD, boşsa kapalı)", 17f)
-        column.field("Her gün şu saatte aç", "plan.ac", "")
-        column.field("Her gün şu saatte kapat", "plan.kapa", "")
         column.title("Kapalıyken arka ekrana dokunmak yeniden açar. Bu ayarlar “Arka ekrana gönder” açıkken çalışır.", 13f)
     }
 

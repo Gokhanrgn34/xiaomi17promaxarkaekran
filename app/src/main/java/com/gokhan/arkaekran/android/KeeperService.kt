@@ -20,6 +20,8 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import com.gokhan.arkaekran.R
+import com.gokhan.arkaekran.core.PLAN_SCREEN
+import com.gokhan.arkaekran.core.TimePlan
 import com.gokhan.arkaekran.core.getInt
 import com.gokhan.arkaekran.core.putInt
 import java.util.Calendar
@@ -36,6 +38,7 @@ class KeeperService : Service(), SensorEventListener {
     private var flatSince = 0L
     private var sleptByFlat = false
     private var lastPlan = ""
+    private var planActive: Boolean? = null
     private var watchingFlat = false
     private var watchingLight = false
     private var lightValue = -1f
@@ -111,6 +114,14 @@ class KeeperService : Service(), SensorEventListener {
         lastPlan = now
         if (env.get("plan.kapa", "") == now) Rear.sleep()
         if (env.get("plan.ac", "") == now) Rear.wakeUp(this)
+        // Çalışma saatleri: aralığa girince aç, çıkınca kapat (ilk bakışta dışarıdaysa kapat).
+        if (TimePlan.load(env, PLAN_SCREEN).isNotEmpty()) {
+            val active = TimePlan.active(env, PLAN_SCREEN)
+            val before = planActive
+            planActive = active
+            if (before == null) { if (!active) Rear.sleep() }
+            else if (before != active) { if (active) Rear.wakeUp(this) else Rear.sleep() }
+        } else planActive = null
     }
 
     private fun watchFlat(on: Boolean) {

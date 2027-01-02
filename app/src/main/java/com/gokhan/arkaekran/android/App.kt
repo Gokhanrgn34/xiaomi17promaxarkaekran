@@ -9,8 +9,4 @@ class App : Application() {
     val deck by lazy { Deck(allPages()) }
     val env by lazy { AndroidEnv(this) }
 
-    override fun onCreate() {
-        super.onCreate()
-        runCatching { AppScheduler.schedule(this, env) }
-    }
 }
