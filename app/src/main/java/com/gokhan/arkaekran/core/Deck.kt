@@ -32,6 +32,7 @@ fun allPages(): List<Page> = listOf(
     Eyes(), Pet(),
     Teleprompter(), FlipClock(), ParkPage(),
     Marquee(), Matrix(), Starfield(), Fireworks(), Aquarium(), Waves(), Breathing(),
+    LiveWallpaper(), AmbientLights(),
 )
 
 /** Arka panel: 976×596; soldaki bölümde iki kamera durur. */
@@ -108,11 +109,12 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
     }
     private var lensFps = 1
     private var lensStyle = 0
+    private var lensAudio = false
     val needs: Set<Need> get() {
         val page = if (menu) emptySet() else current.needs
         return page +
             (if (chargeUntil > 0) setOf(Need.TILT) else emptySet()) +
-            (if (lensStyle == LENS_STYLES.indexOf("Ses halkası")) setOf(Need.AUDIO) else emptySet())
+            (if (lensStyle == LENS_STYLES.indexOf("Ses halkası") || lensAudio) setOf(Need.AUDIO) else emptySet())
     }
 
     private fun enabled(env: Env): List<Page> {
@@ -359,6 +361,8 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
         val style = if (lensOn) pick(env, "lens.sus", LENS_STYLES.size) else 0
         lensFps = if (style == 0) 1 else 24
         lensStyle = style
+        lensAudio = lensOn && env.get("lens.ses", "0") == "1"
+        if (lensAudio) lensFps = 30
         val covered = !menu && fullScreen(env, current)
         if (menu) { animating = false; drawMenu(p, env) } else drawPages(p, env)
         val lensMode = env.getInt("lens.tam", 0)

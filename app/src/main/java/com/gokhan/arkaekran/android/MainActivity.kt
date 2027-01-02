@@ -257,6 +257,7 @@ class MainActivity : Activity() {
         column.choice("Tema rengi", "renk", 0, colors) { i -> com.gokhan.arkaekran.core.DigitalClock() to mapOf("renk" to i.toString()) }
         column.title("Kameraların çevresi", 17f)
         column.toggle("Kamera süsü açık", "lens.acik", "1")
+        column.toggle("Sese tepki ver (müzik veya mikrofon sesiyle atan halkalar eklenir)", "lens.ses", "0")
         column.multi("Kamera süsü", "lens.sus", LENS_STYLES, 0, groups = com.gokhan.arkaekran.core.LENS_GROUPS) { i -> Pair(com.gokhan.arkaekran.core.LensPreview(i), emptyMap()) }
         column.choice("Süs ne zaman görünsün", "lens.tam", 0, com.gokhan.arkaekran.core.LENS_MODES)
         column.choice("Üst kamera rengi", "lens.c1", 0, com.gokhan.arkaekran.core.LENS_COLORS) { i -> com.gokhan.arkaekran.core.LensPreview(env.getInt("lens.sus", 0)) to mapOf("lens.c1" to i.toString()) }
@@ -465,6 +466,15 @@ class MainActivity : Activity() {
         column.multi("Gösteri türü", "muzik.stil", MusicShow.STYLES, 0, groups = MusicShow.STYLES.indices.map { if (it < MusicShow.BASE_STYLES.size) "Işık gösterileri" else "Görsel animasyonları (senin resimlerin)" }) { i -> MusicShow() to mapOf("muzik.stil" to i.toString(), "muzik.stil.mod" to "0") }
         column.toggle("Parça adını göster", "muzik.bilgi", "1")
         column.toggle("Müzik çalınca ışık gösterisi kendiliğinden açılsın (bitince eski sayfaya dön)", "muzik.oto", "1")
+        column.title("Canlı duvar kâğıtları (50)", 17f)
+        column.multi("Duvar kâğıdı", "duvar.stil", com.gokhan.arkaekran.core.LiveWallpaper.NAMES, 0, groups = com.gokhan.arkaekran.core.LiveWallpaper.GROUPS) { i -> com.gokhan.arkaekran.core.LiveWallpaper() to mapOf("duvar.stil" to i.toString(), "duvar.stil.mod" to "0") }
+        column.choice("Duvar kâğıdı hızı", "duvar.hiz", 2, listOf("Çok yavaş", "Yavaş", "Normal", "Hızlı", "Çok hızlı"))
+        column.button("Duvar kâğıdını arka ekranda göster") { run("sayfa:duvar") }
+        column.title("Ambiyans ışıkları (100)", 17f)
+        column.title("Ekranın kenarlarında yanan ışıklar. Sinema modu gibi müziğe, mikrofon sesine ya da çalan parçaya göre değişebilir. Bu sayfa açıkken ses analizi çalışır (kayıt yapılmaz). Ekrandaki videonun rengini okuyamaz; video için ses ritmini kullanır.", 13f)
+        column.multi("Ambiyans modu", "ambiyans.stil", com.gokhan.arkaekran.core.AmbientLights.NAMES, 0, groups = com.gokhan.arkaekran.core.AmbientLights.GROUPS) { i -> com.gokhan.arkaekran.core.AmbientLights() to mapOf("ambiyans.stil" to i.toString(), "ambiyans.stil.mod" to "0", "ambiyans.kaynak" to "1") }
+        column.choice("Ambiyans kaynağı", "ambiyans.kaynak", 0, com.gokhan.arkaekran.core.AmbientLights.SOURCES)
+        column.button("Ambiyans ışıklarını arka ekranda göster") { run("sayfa:ambiyans") }
         column.title("Hava durumu", 17f)
         column.field("Şehir", "hava.sehir", "İstanbul")
         lateinit var themeButton: Button

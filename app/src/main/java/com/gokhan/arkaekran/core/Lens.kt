@@ -786,6 +786,32 @@ private fun drawLensExtra(p: Painter, env: Env, style: Int, x: Float, y: Float, 
 }
 
 fun drawLenses(p: Painter, env: Env, position: Int) {
+    drawLensesBase(p, env, position)
+    if (env.get("lens.ses", "0") == "1" && env.get("lens.acik", "1") != "0") soundRings(p, env)
+}
+
+/** "Sese tepki ver" açıkken seçili süsün üstüne müziğin ritmiyle atan halkalar. */
+private fun soundRings(p: Painter, env: Env) {
+    val sp = env.spectrum() ?: return
+    val lvl = (0 until 16).map { sp[it.coerceAtMost(sp.size - 1)] }.average().toFloat()
+    val bass = (0 until 4).map { sp[it.coerceAtMost(sp.size - 1)] }.average().toFloat()
+    val (x, y1, y2) = Panel.lenses(env)
+    val r = Panel.lensRadius(env)
+    val t = env.uptime() / 1000f
+    for (y in floatArrayOf(y1, y2)) {
+        for (k in 0 until 3) {
+            val rr = r + 6f + k * 9f + bass * 26f * (k + 1) * 0.5f
+            p.circle(x, y, rr, Col.alpha(hsv((t * 0.1f + k * 0.12f) % 1f), (0.25f + lvl * 0.7f) / (k + 1)), 3f + bass * 7f)
+        }
+        for (i in 0 until 24) {
+            val a = i * 2 * PI.toFloat() / 24f + t * 0.4f
+            val v = sp[(i * 2).coerceAtMost(sp.size - 1)]
+            p.line(x + cos(a) * (r + 8f), y + sin(a) * (r + 8f), x + cos(a) * (r + 8f + v * 46f), y + sin(a) * (r + 8f + v * 46f), hsv(i / 24f), 3f)
+        }
+    }
+}
+
+private fun drawLensesBase(p: Painter, env: Env, position: Int) {
     val style = LENS_IDS.getOrElse(position) { 0 }
     if (style <= 0) return
     val (x, y1, y2) = Panel.lenses(env)
