@@ -178,6 +178,29 @@ class MainActivity : Activity() {
         column.add(row)
     }
 
+    private fun profileDialog() {
+        val names = env.profiles()
+        val items = (names.map { it } + "＋ Şu anki ayarları yeni profil olarak kaydet").toTypedArray()
+        AlertDialog.Builder(this).setTitle("Ayar profilleri").setItems(items) { _, i ->
+            if (i == names.size) {
+                val edit = EditText(this); edit.hint = "Profil adı (ör. Gece)"
+                AlertDialog.Builder(this).setTitle("Yeni profil").setView(edit).setPositiveButton("Kaydet") { _, _ ->
+                    val n = edit.text.toString().trim().replace(".", " ")
+                    if (n.isNotEmpty()) { env.saveProfile(n); toast("“$n” kaydedildi") }
+                }.setNegativeButton("Vazgeç", null).show()
+            } else {
+                val n = names[i]
+                AlertDialog.Builder(this).setTitle(n).setItems(arrayOf("Bu profili yükle", "Şu anki ayarlarla üzerine yaz", "Sil")) { _, a ->
+                    when (a) {
+                        0 -> { val c = env.loadProfile(n); toast(if (c >= 0) "“$n” yüklendi, ayar ekranı yenilendi" else "Profil okunamadı"); recreate() }
+                        1 -> { env.saveProfile(n); toast("“$n” güncellendi") }
+                        else -> { env.deleteProfile(n); toast("“$n” silindi") }
+                    }
+                }.show()
+            }
+        }.show()
+    }
+
     private fun home() {
         column.title("Arka Ekran", 30f).setTypeface(null, Typeface.BOLD)
         column.title("Bu uygulama Gökhan Ergün tarafından yapılmıştır", 14f).setTextColor(env.accent)
@@ -199,6 +222,9 @@ class MainActivity : Activity() {
         column.button("Shizuku izni ver") { askShizuku() }
         column.title("Ayarlar", 18f)
         for ((id, label) in sections) column.button(label) { show(id) }
+        column.title("Ayar profilleri", 18f)
+        column.title("Bütün ayarlarını (saat, süs, renk, sayfa düzeni) bir isimle kaydet, sonra tek dokunuşla geri getir. Örnek: Gündüz, Gece, Araba.", 13f)
+        column.button("Profilleri aç") { profileDialog() }
         column.title("Yedek", 18f)
         column.title("Güncelleme ayarları silmez. Yine de telefonu değiştirirsen ya da uygulamayı kaldırıp kurarsan ayarlarını buradan geri yükleyebilirsin. (Eklediğin resim ve videolar yedeğe girmez.)", 13f)
         column.button("Ayarları dosyaya kaydet (yedekle)") {
@@ -222,6 +248,10 @@ class MainActivity : Activity() {
         column.slider("Arka ekran parlaklığı", "parlaklik", 100, 10, 100, "%")
         column.toggle("Otomatik parlaklık (ortam ışığına göre, elle ayarın yerine geçer)", "parlaklik.oto", "0")
         column.title("Parlaklık, arka ekranda açtığın uygulamalara da uygulanır (ekran karartılarak). Otomatik için “Arka ekrana gönder” açık olmalı.", 13f)
+        column.title("Pil tasarrufu", 17f)
+        column.choice("Pil tasarruf modu", "pil.mod", 0, listOf("Kapalı", "Açık (animasyon yavaşlar)", "Otomatik (pil azalınca)"))
+        column.choice("Tasarruftayken en çok kare/saniye", "pil.fps", 0, listOf("10", "15", "20", "30"))
+        column.choice("Otomatik mod pil eşiği", "pil.esik", 2, listOf("%10", "%15", "%20", "%30", "%40"))
         column.title("Tema", 17f)
         val colors = listOf("Turuncu", "Mavi", "Yeşil", "Mor", "Pembe", "Camgöbeği", "Sarı", "Beyaz")
         column.choice("Tema rengi", "renk", 0, colors) { i -> com.gokhan.arkaekran.core.DigitalClock() to mapOf("renk" to i.toString()) }

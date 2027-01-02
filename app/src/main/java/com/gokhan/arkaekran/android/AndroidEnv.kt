@@ -88,7 +88,7 @@ class AndroidEnv(private val context: Context) : Env, SensorEventListener, Locat
     /** Bütün ayarları JSON metni olarak verir (yedek için). */
     fun exportSettings(): String {
         val out = org.json.JSONObject()
-        for ((k, v) in prefs.all) if (v != null) out.put(k, v.toString())
+        for ((k, v) in prefs.all) if (v != null && !k.startsWith("profil.")) out.put(k, v.toString())
         return org.json.JSONObject().put("uygulama", "ArkaEkran").put("ayarlar", out).toString(2)
     }
 
@@ -99,10 +99,15 @@ class AndroidEnv(private val context: Context) : Env, SensorEventListener, Locat
         val data = root.optJSONObject("ayarlar") ?: return -1
         val edit = prefs.edit()
         var n = 0
-        for (k in data.keys()) { edit.putString(k, data.optString(k)); n++ }
+        for (k in data.keys()) { if (k.startsWith("profil.")) continue; edit.putString(k, data.optString(k)); n++ }
         edit.apply()
         return n
     }
+
+    fun profiles(): List<String> = prefs.all.keys.filter { it.startsWith("profil.") }.map { it.removePrefix("profil.") }.sorted()
+    fun saveProfile(name: String) { prefs.edit().putString("profil.$name", exportSettings()).apply() }
+    fun loadProfile(name: String): Int = prefs.getString("profil.$name", null)?.let { importSettings(it) } ?: -1
+    fun deleteProfile(name: String) { prefs.edit().remove("profil.$name").apply() }
 
     override fun put(key: String, value: String) {
         if (prefs.getString(key, null) != value) prefs.edit().putString(key, value).apply()

@@ -99,6 +99,7 @@ class Deck(val pages: List<Page>, private val persist: Boolean = true) {
     val page get() = current
     val inMenu get() = menu
     val lastTouch get() = touchedAt
+    fun inCallNow() = inCall
     val fps: Int get() = when {
         animating -> 60
         inCall -> 20

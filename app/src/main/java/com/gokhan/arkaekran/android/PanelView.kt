@@ -185,7 +185,12 @@ class PanelView(context: Context, private val deck: Deck, private val simulate: 
         }
         canvas.restore()
         onVideo?.invoke(painter.videoRequest)
-        val fps = deck.fps
+        var fps = deck.fps
+        val saver = env.getInt("pil.mod", 0)
+        if (saver != 0 && !(fps > 20 && deck.inCallNow())) {
+            val b = env.battery()
+            if (saver == 1 || (saver == 2 && !b.charging && b.level <= listOf(10, 15, 20, 30, 40)[env.getInt("pil.esik", 2).mod(5)])) fps = minOf(fps, listOf(10, 15, 20, 30)[env.getInt("pil.fps", 0).mod(4)])
+        }
         if (fps > 1) postInvalidateDelayed(1000L / fps) else postInvalidateDelayed(1000)
     }
 }
