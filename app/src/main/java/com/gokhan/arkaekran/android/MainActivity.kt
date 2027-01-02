@@ -360,6 +360,12 @@ class MainActivity : Activity() {
         column.preview("avatar")
         val A = com.gokhan.arkaekran.core.AvatarPage
         for ((label, key, opts) in A.PARTS) column.choice(label, key, A.defaults[key] ?: 0, opts) { i -> com.gokhan.arkaekran.core.AvatarPage() to mapOf(key to i.toString()) }
+        column.title("Fotoğrafımdan avatar", 15f)
+        column.title("Bir fotoğraf seç: yüzü bulup çizgi film tarzında yüksek çözünürlüklü avatar yapar, ten/saç/göz rengini ve sakalı çizim avatara da aktarır. Tek yüzün net göründüğü, önden çekilmiş, aydınlık bir fotoğraf en iyi sonucu verir. Fotoğraf telefondan çıkmaz.", 13f)
+        column.button("📷  Fotoğraf seç ve avatarımı oluştur") {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), AVATAR)
+        }
+        column.choice("Avatar türü", "av.mod", 0, listOf("Çizim avatar (parça parça)", "Çizgi film fotoğraf avatarı", "Gerçek fotoğraf (çerçeveli)"))
         column.button("🎲  Rastgele avatar", env.accent) { for ((_, key, opts) in A.PARTS) env.putInt(key, opts.indices.random()); recreate() }
         column.button("Avatarımı arka ekranda göster") { run("sayfa:avatar") }
 
@@ -720,6 +726,22 @@ class MainActivity : Activity() {
             val n = if (text == null) -1 else env.importSettings(text)
             toast(if (n < 0) "Bu bir Arka Ekran yedeği değil" else "$n ayar geri yüklendi")
             if (n >= 0) recreate()
+            return
+        }
+        if (requestCode == AVATAR && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            toast("Avatar hazırlanıyor, birkaç saniye sürer…")
+            Thread {
+                val r = runCatching { AvatarMaker.build(this, uri) { env.getInt(it, 0) } }
+                runOnUiThread {
+                    val res = r.getOrNull()
+                    if (res == null) { toast("Fotoğraf işlenemedi"); return@runOnUiThread }
+                    for ((k, v) in res.settings) env.putInt(k, v)
+                    env.put("av.foto.var", "1"); env.putInt("av.mod", 1)
+                    val tail = if (res.faceFound) res.notes.joinToString(", ") else "yüz bulunamadı, fotoğrafı ortadan kırptım; ayarlar değişmedi"
+                    AlertDialog.Builder(this).setTitle("Avatarın hazır").setMessage("Avatar türü “Çizgi film fotoğraf avatarı” oldu. Çizim avatara aktarılanlar: $tail.\n\nİstersen “Avatar türü”nden gerçek fotoğrafı ya da çizim avatarı seçebilirsin.").setPositiveButton("Tamam") { _, _ -> recreate() }.show()
+                }
+            }.start()
             return
         }
         if (requestCode != PICK || resultCode != RESULT_OK || data == null) return
@@ -1114,5 +1136,6 @@ class MainActivity : Activity() {
         const val PICK = 3
         const val BACKUP = 4
         const val RESTORE = 5
+        const val AVATAR = 6
     }
 }

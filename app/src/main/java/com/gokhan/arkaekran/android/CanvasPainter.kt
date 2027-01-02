@@ -181,6 +181,21 @@ class CanvasPainter(private val context: Context) : Painter {
 
     private val arts = LruCache<String, Bitmap>(5)
     private val artSrc = android.graphics.Rect()
+    private val avatarCache = LruCache<String, Bitmap>(3)
+    private val avatarPath = android.graphics.Path()
+    private fun avatarPhoto(name: String, x: Float, y: Float, w: Float, h: Float): Boolean {
+        val file = AvatarMaker.file(context, if (name == "foto") AvatarMaker.PHOTO else AvatarMaker.CARTOON)
+        if (!file.exists()) return false
+        val ck = name + file.lastModified()
+        val bmp = avatarCache.get(ck) ?: runCatching { android.graphics.BitmapFactory.decodeFile(file.path) }.getOrNull()?.also { avatarCache.put(ck, it) } ?: return false
+        box.set(x, y, x + w, y + h)
+        avatarPath.reset(); avatarPath.addOval(box, android.graphics.Path.Direction.CW)
+        canvas.save(); canvas.clipPath(avatarPath)
+        canvas.drawBitmap(bmp, null, box, paint)
+        canvas.restore()
+        return true
+    }
+
     private fun art(key: String, x: Float, y: Float, w: Float, h: Float): Boolean {
         val n = key.substringAfter(':').toIntOrNull() ?: return false
         val small = w < 400
@@ -210,6 +225,7 @@ class CanvasPainter(private val context: Context) : Painter {
 
     override fun media(key: String, x: Float, y: Float, w: Float, h: Float, crop: Boolean): Boolean {
         if (key.startsWith("art:")) return art(key, x, y, w, h)
+        if (key.startsWith("avatar:")) return avatarPhoto(key.substringAfter(':'), x, y, w, h)
         val small = w < 300
         val cacheKey = Library.name(context, key) + if (small) "#k" else ""
         val drawable = drawables.get(cacheKey) ?: runCatching {

@@ -71,6 +71,8 @@ class AvatarPage : Page("avatar", "Kendi Avatarım", "LED") {
         val face = v(env, "av.yuz", 4)
         val (fx, fy) = when (face) { 0 -> 1f to 1.12f; 1 -> 1.08f to 1.0f; 2 -> 1f to 1.05f; else -> 0.92f to 1.22f }
         val R = 150f
+        val mode = env.getInt("av.mod", 0).mod(3)
+        if (mode != 0 && env.get("av.foto.var", "0") == "1") { drawPhoto(p, env, t, mode); return }
         val reacting = env.uptime() - reactAt < 1700 && react != 0
         val rc = if (reacting) react else 0
         // Arka plan
@@ -196,6 +198,30 @@ class AvatarPage : Page("avatar", "Kendi Avatarım", "LED") {
         }
         p.restore()
         if (rc == 4) for (k in 0 until 6) { val kk = ((env.uptime() - reactAt) / 1000f + k * 0.2f) % 1.4f; p.text("❤", cx + (k - 2.5f) * 60f, cy - R * fy - 20f - kk * 120f, 34f, Col.alpha(Col.RED, (1f - kk / 1.4f).coerceIn(0f, 1f))) }
+    }
+
+    /** Fotoğraftan yapılan avatar: yuvarlak çerçevede nefes alır, renkli halka döner, dokununca tepki verir. */
+    private fun drawPhoto(p: Painter, env: Env, t: Float, mode: Int) {
+        val cx = inset + (vw - inset) / 2
+        val cy = vh * 0.5f
+        p.rect(0f, 0f, vw, vh, BACK_C[v(env, "av.arka", 8)])
+        val hue = (t * 0.07f) % 1f
+        val since = (env.uptime() - reactAt) / 1000f
+        val pulse = if (reactAt > 0 && since < 1.2f) sin(since / 1.2f * PI.toFloat()) else 0f
+        val breathe = 1f + sin(t * 1.5f) * 0.012f + pulse * 0.06f
+        val d = 400f * breathe
+        val tilt = env.tilt()?.first?.coerceIn(-30f, 30f) ?: 0f
+        val ox = tilt * 0.5f
+        for (k in 0 until 5) p.circle(cx + ox * 0.3f, cy, d / 2 + 16f + k * 9f, Col.alpha(hsv((hue + k * 0.03f) % 1f, 0.7f, 1f), 0.10f - k * 0.015f), 7f)
+        p.circle(cx + ox * 0.3f, cy, d / 2 + 10f, hsv(hue, 0.75f, 1f), 6f)
+        p.save()
+        p.translate(ox, sin(t * 1.7f) * 3f)
+        p.media(if (mode == 1) "avatar:cizgi" else "avatar:foto", cx - d / 2, cy - d / 2, d, d, true)
+        p.restore()
+        if (pulse > 0f) for (k in 0 until 6) {
+            val kk = (since + k * 0.15f) % 1.4f
+            p.text(if (k % 2 == 0) "❤" else "✨", cx + (k - 2.5f) * 62f, cy - d / 2 - 10f - kk * 90f, 34f, Col.alpha(Col.WHITE, (1f - kk / 1.4f).coerceIn(0f, 1f)))
+        }
     }
 
     private fun mixC(a: Int, b: Int, k: Float): Int {
